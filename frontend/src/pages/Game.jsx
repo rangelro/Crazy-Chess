@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
+import IlustracaoCarta, { CARTAS } from '../components/IlustracaoCarta';
 import ChessBoard2D from '../components/ChessBoard2D';
 import ChessBoard3D from '../components/ChessBoard3D';
 import { socketService } from '../services/socket';
@@ -43,41 +44,43 @@ export default function Game() {
       return;
     }
 
-    let unsubscribe = null;
+    setJogadorCor(papel);
 
-    socketService.connect().then(() => {
-      if (!state?.codigoSala) {
-        socketService.send('ENTRAR_SALA', { codigoSala, tokenJogador });
+    const unsubscribe = socketService.onMessage((message) => {
+      if (message.action === 'ESTADO_ATUALIZADO') {
+        setSala(message.estado);
+        setErroJogo('');
+        setCasaSelecionada(null);
+        setMovimentosPermitidos([]);
+        setReviveDestinoPendente(null);
+        setCartaSelecionada(null);
+        const players = message.estado?.jogadores;
+        const ladoOponente = papel === 'branco' ? 'preto' : 'branco';
+        setOponente(players?.[ladoOponente]?.conectado ? ladoOponente : null);
+      } else if (message.action === 'MOVIMENTOS_PERMITIDOS') {
+        setOpcoesRevive(message.opcoesReviviveis || []); // a janela só abre depois de escolhida a casa de destino
+      } else if (message.action === 'ERRO_CARTA') {
+        setErroJogo(message.mensagem);
+      } else if (message.action === 'PROMOCAO_PENDENTE') {
+        setPromocaoPendente({ origem: message.origem, destino: message.destino, opcoes: message.opcoes || [] });
       }
+    });
 
-      setJogadorCor(papel);
+    // O estado enviado ao criar/entrar chega antes desta tela montar; reentrar com o token faz o servidor reenviá-lo.
+    let ativo = true;
+    socketService.connect().then(() => {
+      if (!ativo) return;
+      socketService.send('ENTRAR_SALA', { codigoSala, tokenJogador });
       setLoading(false);
-
-      unsubscribe = socketService.onMessage((message) => {
-        if (message.action === 'ESTADO_ATUALIZADO') {
-          setSala(message.estado);
-          setCasaSelecionada(null);
-          setMovimentosPermitidos([]);
-          setReviveDestinoPendente(null);
-          const players = message.estado?.jogadores;
-          const meuLado = papel;
-          const ladoOponente = meuLado === 'branco' ? 'preto' : 'branco';
-          setOponente(players?.[ladoOponente]?.conectado ? ladoOponente : null);
-        } else if (message.action === 'MOVIMENTOS_PERMITIDOS') {
-          setOpcoesRevive(message.opcoesReviviveis || []);
-          if ((message.opcoesReviviveis || []).length > 0) {
-            setShowReviveModal(true);
-          }
-        } else if (message.action === 'PROMOCAO_PENDENTE') {
-          setPromocaoPendente({ origem: message.origem, destino: message.destino, opcoes: message.opcoes || [] });
-        }
-      });
+    }).catch(() => {
+      if (!ativo) return;
+      setErroJogo('Não foi possível conectar ao servidor.');
+      setLoading(false);
     });
 
     return () => {
-      if (unsubscribe) {
-        unsubscribe();
-      }
+      ativo = false;
+      unsubscribe();
     };
   }, []);
 
@@ -106,6 +109,9 @@ export default function Game() {
 
       setCasaSelecionada(origem);
       setMovimentosPermitidos(response.movimentos || []);
+      if (cartaId === 'reviver_aliado') {
+        setErroJogo(response.movimentos?.length ? '' : 'Para reviver, escolha um bispo seu com uma casa livre ao lado. É preciso já ter perdido uma peça.');
+      }
     } catch (error) {
       setCasaSelecionada(null);
       setMovimentosPermitidos([]);
@@ -142,8 +148,8 @@ export default function Game() {
     setErroJogo('');
   };
 
-  const toggleCarta = async (carta) => {
-    const proximaCarta = cartaSelecionada?.id === carta.id ? null : carta;
+  const toggleCarta = async (carta, indice) => {
+    const proximaCarta = cartaSelecionada?.indice === indice ? null : { ...carta, indice };
     setCartaSelecionada(proximaCarta);
     setErroJogo('');
 
@@ -298,19 +304,22 @@ export default function Game() {
             <p className={styles.emptyHand}>Sem cartas disponíveis.</p>
           ) : (
             <div className={styles.handGrid}>
-              {minhaMao.map((carta) => {
-                const ativa = cartaSelecionada?.id === carta.id;
+              {minhaMao.map((carta, indice) => {
+                const ativa = cartaSelecionada?.indice === indice;
 
                 return (
                   <button
-                    key={`${carta.id}-${carta.nome}`}
+                    key={indice}
                     type="button"
                     className={`${styles.handCard} ${ativa ? styles.handCardActive : ''}`}
-                    onClick={() => toggleCarta(carta)}
+                    onClick={() => toggleCarta(carta, indice)}
                     aria-pressed={ativa}
                   >
-                    <strong>{carta.nome}</strong>
-                    <span>{carta.descricao}</span>
+                    <IlustracaoCarta id={carta.id} className={styles.handArt} />
+                    <span className={styles.handText}>
+                      <strong>{carta.nome}</strong>
+                      <span>{CARTAS[carta.id]?.texto ?? carta.descricao}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -319,7 +328,7 @@ export default function Game() {
 
           {cartaSelecionada && (
             <div className={styles.cardActions}>
-              <p><strong>{cartaSelecionada.nome}</strong> selecionada</p>
+              <p><strong>{cartaSelecionada.nome}:</strong> {cartaSelecionada.descricao}</p>
               {cartaSelecionada.id !== 'reviver_aliado' && (
                 <Button className={styles.applyButton} variant="success" size="sm" onClick={usarCartaSelecionada}>
                   Aplicar na peça
@@ -331,7 +340,7 @@ export default function Game() {
 
         <Modal
           isOpen={showReviveModal}
-          title="Selecionar Peça para Reviver"
+          title="Qual peça volta ao jogo?"
           size="md"
           onClose={() => setShowReviveModal(false)}
         >
@@ -358,7 +367,7 @@ export default function Game() {
                       setCartaSelecionada(null);
                     }}
                   >
-                    Reviver {opcao.tipo} ({opcao.cor})
+                    Reviver {opcao.tipo === 'peao' ? 'peão' : opcao.tipo}
                   </Button>
                 ))}
               </div>

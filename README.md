@@ -110,6 +110,7 @@ DATABASE_URL=postgres://usuario:senha@host:5432/crazy_chess npm start
 | --- | --- |
 | `npm run dev` | Backend em watch e frontend Vite. |
 | `npm run dev:backend` | Backend TypeScript em watch. |
+| `npm run seed:dev` | Cria duas contas de teste no backend local (repita após reiniciá-lo). |
 | `npm run build` | Compila backend e frontend. |
 | `npm start` | Inicia o backend compilado. |
 | `npm test` | Executa testes unitários e de integração sem Postgres externo. |
@@ -136,7 +137,7 @@ O endpoint é `/ws`. O backend preserva as ações consumidas pelo frontend:
 | `USAR_CARTA` | `cartaId`, `origem`, `destino` e `indiceRevivido` quando aplicável |
 | `SAIR_SALA` | — |
 
-As principais respostas são `CONEXAO_ESTABELECIDA`, `SALAS_ATIVAS`, `SALA_ATRIBUIDA`, `ESTADO_ATUALIZADO`, `MOVIMENTOS_PERMITIDOS`, `SALA_SAIDA` e `ERRO_SALA`.
+As principais respostas são `CONEXAO_ESTABELECIDA`, `SALAS_ATIVAS`, `SALA_ATRIBUIDA`, `ESTADO_ATUALIZADO`, `MOVIMENTOS_PERMITIDOS`, `SALA_SAIDA`, `ERRO_SALA` e `ERRO_CARTA` (com o motivo da recusa em `mensagem`).
 
 
 ## Prints da aplicação

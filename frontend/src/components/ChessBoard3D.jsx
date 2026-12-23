@@ -1,9 +1,19 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { KNIGHT_BODY, KNIGHT_DETAILS } from '../game3d/cavalo';
 import { squareToPosition } from '../game3d/coordinates';
-import { getBoardRotation, getPlayerCamera } from '../game3d/view';
+import { createFrameTexture, FRAME_GEOMETRY, FRAME_HEIGHT } from '../game3d/moldura';
+import { RASTRO_VAZIO, rastrearPecas } from '../game3d/pecas';
+import { CAMERA_FOV, getBoardRotation, getPlayerCamera } from '../game3d/view';
+import { CARTAS } from './IlustracaoCarta';
 import styles from './ChessBoard3D.module.css';
+
+const SQUARE_TOP = .06;
+const MOVE_SECONDS = .38;
+const FRAME_TOP = .045; // pouco abaixo das casas, que cobrem o miolo da moldura
+const KNIGHT_TURN = Math.PI * .1; // quase de perfil para quem joga, que é como se reconhece um cavalo
 
 const squareKey = (linha, coluna) => `${linha}-${coluna}`;
 const profile = (points) => points.map(([radius, height]) => new THREE.Vector2(radius, height));
@@ -33,28 +43,39 @@ const KNIGHT_BASE_PROFILE = profile([
   [.24, .39], [0, .43],
 ]);
 
-const KNIGHT_SHAPE = new THREE.Shape();
-KNIGHT_SHAPE.moveTo(-.25, .38);
-KNIGHT_SHAPE.bezierCurveTo(-.2, .53, -.08, .62, -.04, .72);
-KNIGHT_SHAPE.lineTo(-.11, .98);
-KNIGHT_SHAPE.lineTo(.02, .9);
-KNIGHT_SHAPE.lineTo(.13, 1.08);
-KNIGHT_SHAPE.lineTo(.19, .84);
-KNIGHT_SHAPE.bezierCurveTo(.37, .76, .42, .64, .39, .53);
-KNIGHT_SHAPE.lineTo(.28, .47);
-KNIGHT_SHAPE.lineTo(.09, .5);
-KNIGHT_SHAPE.lineTo(-.03, .39);
-KNIGHT_SHAPE.closePath();
-
 function Camera() {
-  const { camera } = useThree();
+  const camera = useThree((state) => state.camera);
+  const aspect = useThree((state) => state.size.width / state.size.height);
 
   useEffect(() => {
-    const { position, target } = getPlayerCamera();
+    const { position, target } = getPlayerCamera(aspect);
     camera.position.set(...position);
     camera.lookAt(...target);
     camera.updateProjectionMatrix();
-  }, [camera]);
+  }, [camera, aspect]);
+
+  return null;
+}
+
+// Reflexos do ambiente: sem eles o verniz das peças pretas não tem o que refletir e elas viram silhuetas.
+function Reflections() {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const target = pmrem.fromScene(room, .04);
+    scene.environment = target.texture;
+    scene.environmentIntensity = .4;
+
+    return () => {
+      scene.environment = null;
+      target.dispose();
+      room.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene]);
 
   return null;
 }
@@ -63,7 +84,7 @@ function Surface({ color, dark = false }) {
   return (
     <meshPhysicalMaterial
       color={color}
-      metalness={dark ? .26 : .08}
+      metalness={dark ? .12 : .08}
       roughness={dark ? .3 : .34}
       clearcoat={dark ? .72 : .48}
       clearcoatRoughness={.22}
@@ -120,14 +141,14 @@ function Knight({ color, dark }) {
   return (
     <>
       <TurnedBody points={KNIGHT_BASE_PROFILE} color={color} dark={dark} />
-      <mesh position={[0, 0, -.11]} castShadow receiveShadow>
-        <extrudeGeometry args={[KNIGHT_SHAPE, { depth: .22, bevelEnabled: true, bevelSegments: 3, bevelSize: .028, bevelThickness: .028, curveSegments: 16 }]} />
-        <Surface color={color} dark={dark} />
-      </mesh>
-      <mesh position={[.2, .73, -.145]} rotation={[Math.PI / 2, 0, 0]}>
-        <sphereGeometry args={[.027, 12, 8]} />
-        <meshStandardMaterial color={dark ? '#c5a66f' : '#372d21'} roughness={.4} />
-      </mesh>
+      <group rotation={[0, KNIGHT_TURN, 0]} scale={1.12}>
+        <mesh geometry={KNIGHT_BODY} castShadow receiveShadow>
+          <Surface color={color} dark={dark} />
+        </mesh>
+        <mesh geometry={KNIGHT_DETAILS}>
+          <meshStandardMaterial color={dark ? '#c5a66f' : '#372d21'} roughness={.4} />
+        </mesh>
+      </group>
     </>
   );
 }
@@ -202,24 +223,132 @@ function PieceShape({ tipo, color, dark }) {
   return <Pawn color={color} dark={dark} />;
 }
 
-function Piece({ peca, linha, coluna }) {
-  const ref = useRef();
-  const target = squareToPosition(linha, coluna);
-  const dark = peca.cor === 'preto';
-  const color = dark ? '#1b2026' : '#dfcfaf';
+const POWER_COLOR = '#8fc7ff';
+const PIECE_TOP = { peao: 1, torre: 1.03, cavalo: 1.3, bispo: 1.32, rainha: 1.2, rei: 1.56 };
+const powerTextures = new Map();
 
-  useFrame((_, delta) => {
-    if (!ref.current) return;
-    ref.current.position.x = THREE.MathUtils.damp(ref.current.position.x, target[0], 12, delta);
-    ref.current.position.z = THREE.MathUtils.damp(ref.current.position.z, target[2], 12, delta);
+function getPowerTexture(id) {
+  if (!powerTextures.has(id)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.beginPath();
+    ctx.arc(64, 64, 57, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f1c2a';
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = POWER_COLOR;
+    ctx.stroke();
+    ctx.fillStyle = '#e4f2ff';
+    ctx.font = '700 78px "Segoe UI Symbol", "DejaVu Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(CARTAS[id]?.poder ?? '★', 64, 68);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    powerTextures.set(id, texture);
+  }
+  return powerTextures.get(id);
+}
+
+// Anel na base e selo sobre a peça que recebeu uma carta; somem quando ela gasta o poder.
+function Powers({ peca, reducedMotion }) {
+  const ring = useRef();
+  const time = useRef(0);
+
+  useFrame((_, elapsed) => {
+    if (reducedMotion || !ring.current) return;
+    time.current += Math.min(elapsed, .05);
+    const arriving = 1 - THREE.MathUtils.smoothstep(time.current, 0, .5);
+    ring.current.scale.setScalar(1 + arriving * 1.4);
+    ring.current.material.opacity = .75 + Math.sin(time.current * 3) * .2;
   });
 
   return (
-    <group ref={ref} position={[target[0], .1, target[2]]}>
+    <>
+      <mesh ref={ring} position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[.38, .47, 48]} />
+        <meshBasicMaterial color={POWER_COLOR} transparent opacity={.9} toneMapped={false} />
+      </mesh>
+      {peca.modificadores.map((id, index) => (
+        <sprite
+          key={id}
+          position={[(index - (peca.modificadores.length - 1) / 2) * .4, PIECE_TOP[peca.tipo] * .8 + .24, 0]}
+          scale={.36}
+        >
+          <spriteMaterial map={getPowerTexture(id)} toneMapped={false} />
+        </sprite>
+      ))}
+    </>
+  );
+}
+
+function Piece({ peca, capturada }) {
+  const ref = useRef();
+  const [x, , z] = squareToPosition(peca.linha, peca.coluna);
+  const [initial] = useState([x, SQUARE_TOP, z]); // só a posição de entrada; depois quem move é o useFrame
+  const move = useRef({ from: initial, x, z, time: 1 });
+  const fade = useRef(0);
+  const [reducedMotion] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  const dark = peca.cor === 'preto';
+  const color = dark ? '#2c333c' : '#d3bf98';
+
+  useFrame((_, elapsed) => {
+    const group = ref.current;
+    if (!group) return;
+    const delta = Math.min(elapsed, .05); // um quadro lento não pode engolir a animação inteira
+
+    const current = move.current;
+    if (current.x !== x || current.z !== z) {
+      Object.assign(current, { from: group.position.toArray(), x, z, time: 0 });
+    }
+    if (current.time < 1) {
+      current.time = reducedMotion ? 1 : Math.min(1, current.time + delta / MOVE_SECONDS);
+      const eased = THREE.MathUtils.smoothstep(current.time, 0, 1);
+      const lift = peca.tipo === 'cavalo' ? 1.3 : .3;
+      group.position.set(
+        THREE.MathUtils.lerp(current.from[0], x, eased),
+        SQUARE_TOP + Math.sin(eased * Math.PI) * lift,
+        THREE.MathUtils.lerp(current.from[2], z, eased),
+      );
+      if (current.time === 1) group.position.y = SQUARE_TOP;
+    }
+
+    if (capturada && group.visible) {
+      // encolhe enquanto a peça que capturou chega à casa
+      fade.current = reducedMotion ? 1 : fade.current + delta / MOVE_SECONDS;
+      group.scale.setScalar(1 - THREE.MathUtils.smoothstep(fade.current, .4, 1));
+      group.visible = fade.current < 1;
+    }
+  });
+
+  return (
+    <group ref={ref} position={initial}>
       <group rotation={[0, dark ? Math.PI : 0, 0]} scale={.8}>
         <PieceShape tipo={peca.tipo} color={color} dark={dark} />
       </group>
+      {!capturada && peca.modificadores.length > 0 && <Powers peca={peca} reducedMotion={reducedMotion} />}
     </group>
+  );
+}
+
+function Frame({ jogadorCor }) {
+  const texture = useMemo(() => createFrameTexture(jogadorCor), [jogadorCor]);
+  useEffect(() => () => texture.dispose(), [texture]);
+
+  return (
+    <mesh geometry={FRAME_GEOMETRY} position={[0, FRAME_TOP - FRAME_HEIGHT / 2, 0]} receiveShadow castShadow>
+      {[0, 1, 2, 3, 4, 5].map((face) => (
+        <meshStandardMaterial
+          key={face}
+          attach={`material-${face}`}
+          color={face === 2 ? '#ffffff' : '#3a281e'}
+          map={face === 2 ? texture : null}
+          roughness={.5}
+        />
+      ))}
+    </mesh>
   );
 }
 
@@ -259,28 +388,18 @@ function Scene({ tabuleiro, jogadorCor, casaSelecionada, movimentosPermitidos, o
     () => new Set(movimentosPermitidos.map(({ linha, coluna }) => squareKey(linha, coluna))),
     [movimentosPermitidos],
   );
-  const pieces = useMemo(() => {
-    const counters = new Map();
-    return tabuleiro.flatMap((linha, linhaIndex) => linha.map((peca, coluna) => {
-      if (!peca) return null;
-      const kind = `${peca.cor}-${peca.tipo}`;
-      const ordinal = counters.get(kind) || 0;
-      counters.set(kind, ordinal + 1);
-      return <Piece key={`${kind}-${ordinal}`} peca={peca} linha={linhaIndex} coluna={coluna} />;
-    })).filter(Boolean);
-  }, [tabuleiro]);
+  const rastro = useRef(RASTRO_VAZIO);
+  if (rastro.current.tabuleiro !== tabuleiro) rastro.current = rastrearPecas(rastro.current, tabuleiro);
+  const { pecas, capturadas } = rastro.current;
 
   return (
     <>
-      <mesh position={[0, -.26, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, FRAME_TOP - FRAME_HEIGHT, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[30, 30]} />
-        <meshStandardMaterial color="#080b0f" roughness={1} />
+        <shadowMaterial opacity={.45} />
       </mesh>
       <group rotation={[0, getBoardRotation(jogadorCor), 0]}>
-        <mesh position={[0, -.12, 0]} receiveShadow castShadow>
-          <boxGeometry args={[8, .24, 8]} />
-          <meshStandardMaterial color="#241b17" roughness={.42} metalness={.08} />
-        </mesh>
+        <Frame jogadorCor={jogadorCor} />
         {Array.from({ length: 8 }, (_, linha) => Array.from({ length: 8 }, (_, coluna) => (
           <BoardSquare
             key={squareKey(linha, coluna)}
@@ -292,7 +411,9 @@ function Scene({ tabuleiro, jogadorCor, casaSelecionada, movimentosPermitidos, o
             onSquareClick={onSquareClick}
           />
         )))}
-        {pieces}
+        {[...pecas, ...capturadas].map((peca, index) => (
+          <Piece key={peca.id} peca={peca} capturada={index >= pecas.length} />
+        ))}
       </group>
     </>
   );
@@ -310,39 +431,27 @@ export default function ChessBoard3D(props) {
   return (
     <div className={styles.scene} aria-label="Tabuleiro de xadrez 3D">
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[1, 1.75]}
-        camera={{ fov: 34, near: .1, far: 60 }}
-        onCreated={({ gl }) => {
-          gl.shadowMap.enabled = true;
-          gl.shadowMap.type = THREE.PCFSoftShadowMap;
-          gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.05;
-        }}
+        camera={{ fov: CAMERA_FOV, near: .1, far: 60 }}
         onError={() => setUnavailable(true)}
       >
-        <color attach="background" args={['#080b0f']} />
-        <hemisphereLight args={['#c8d3cb', '#11100f', .65]} />
+        <Reflections />
+        {/* luz principal, lateral, para as sombras darem volume */}
         <directionalLight
-          position={[0, 10, 1.5]}
-          intensity={3.2}
+          position={[-6, 9, 4.5]}
+          intensity={2}
+          color="#ffeed2"
           castShadow
           shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-5.5}
-          shadow-camera-right={5.5}
-          shadow-camera-top={5.5}
-          shadow-camera-bottom={-5.5}
-          shadow-bias={-.0002}
+          shadow-camera-left={-7}
+          shadow-camera-right={7}
+          shadow-camera-top={7}
+          shadow-camera-bottom={-7}
+          shadow-normalBias={.03}
         />
-        <spotLight
-          position={[0, 9.5, 1]}
-          angle={.72}
-          penumbra={.9}
-          intensity={55}
-          distance={26}
-          color="#f0d8aa"
-          castShadow
-        />
+        {/* contorno, separa as peças do fundo */}
+        <directionalLight position={[5, 5, -9]} intensity={.9} color="#b9cde0" />
         <Camera />
         <Scene {...props} />
       </Canvas>

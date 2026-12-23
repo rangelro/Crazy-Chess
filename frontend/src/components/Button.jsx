@@ -9,9 +9,11 @@ export default function Button({
   onClick,
   type = 'button',
   className = '',
+  ...props
 }) {
   return (
     <button
+      {...props}
       type={type}
       onClick={onClick}
       disabled={disabled}
