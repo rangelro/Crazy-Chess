@@ -13,7 +13,7 @@ Rodada única sobre o commit do acabamento do tabuleiro e da mão fixa, com test
 | WebSocket hostil | 6 de 23 mensagens derrubavam o servidor |
 | Mutação | Backend 46,1% (1767 mutantes), frontend 35,0% (326) |
 
-O índice de mutação foi medido antes das correções e dos testes novos, e não foi refeito.
+O índice acima é de antes das correções. Refeito depois delas nos módulos de regras: cartas de 63,8% para 82,5%, jogo de 55,3% para 72,7% e salas de 38,6% para 60,6%. Autenticação, tempo real e frontend não foram medidos de novo.
 
 ## Defeitos corrigidos
 
