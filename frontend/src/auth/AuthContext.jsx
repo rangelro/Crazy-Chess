@@ -34,9 +34,9 @@ export function AuthProvider({ children }) {
       register: (...dados) => entrar(authService.register(...dados)),
       loginGoogle: (...dados) => entrar(authService.loginGoogle(...dados)),
       logout: async () => {
+        await authService.logout(); // se falhar, o cookie continua valendo: a tela avisa em vez de fingir que saiu
         storageService.limparSessao();
         socketService.disconnect();
-        try { await authService.logout(); } catch { /* sem servidor, sai só deste navegador */ }
         setUser(null);
       },
     };

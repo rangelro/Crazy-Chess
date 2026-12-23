@@ -1,7 +1,7 @@
-// A sessão guarda de quem é a partida, para outra conta no mesmo navegador não herdar o lugar.
+// Guarda qual partida reabrir e de qual conta, para outra conta no mesmo navegador não tentar voltar a ela.
 export const storageService = {
-  salvarSessao: (codigoSala, papel, tokenJogador, email) => {
-    localStorage.setItem('sessao', JSON.stringify({ codigoSala, papel, tokenJogador, email }));
+  salvarSessao: (codigoSala, papel, email) => {
+    localStorage.setItem('sessao', JSON.stringify({ codigoSala, papel, email }));
   },
 
   carregarSessao: (email) => {

@@ -71,3 +71,22 @@ test('outra conta no mesmo navegador não herda a partida', async () => {
   await p.goto(`${jogo.url}/game`);
   await naHome(p);
 });
+
+test('dono do Gmail que não sabe a senha fica com a conta', async () => {
+  const p = await jogo.abrir();
+  await p.request.post(`${jogo.url}/api/auth/register`, { data: { nome: 'Intruso', email: 'dona@gmail.com', senha: SENHA } });
+  await p.context().clearCookies();
+  await p.goto(`${jogo.url}/login`);
+  await p.evaluate((c) => { (window as any).credencial = c; }, credencialGoogle('dona@gmail.com'));
+  await p.getByRole('button', { name: 'Continuar com o Google' }).click();
+  await p.getByRole('button', { name: 'Usar só o Google' }).click();
+  await naHome(p);
+});
+
+test('sem servidor, sair avisa em vez de fingir que saiu', async () => {
+  const p = await jogo.abrir();
+  await jogo.cadastrar(p, 'offline');
+  await p.route('**/api/auth/logout', (rota) => rota.abort());
+  await p.getByRole('button', { name: 'Sair' }).click();
+  await p.getByText('Não foi possível sair da conta. Tente de novo.').waitFor();
+});

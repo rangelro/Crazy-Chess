@@ -59,9 +59,9 @@ export default function Home() {
         return;
       }
 
-      const { codigo, papel, tokenJogador } = response.sala;
-      storageService.salvarSessao(codigo, papel, tokenJogador, user.email);
-      navigate('/game', { state: { codigoSala: codigo, papel, tokenJogador } });
+      const { codigo, papel } = response.sala;
+      storageService.salvarSessao(codigo, papel, user.email);
+      navigate('/game');
     } catch {
       setErro('O servidor não respondeu. Tente novamente em instantes.');
     } finally {
@@ -69,10 +69,9 @@ export default function Home() {
     }
   };
 
-  const entrar = (codigo) => {
-    const sessao = storageService.carregarSessao(user.email);
-    abrirPartida(codigo, 'ENTRAR_SALA', { codigoSala: codigo, ...(sessao?.codigoSala === codigo ? { tokenJogador: sessao.tokenJogador } : {}) });
-  };
+  const entrar = (codigo) => abrirPartida(codigo, 'ENTRAR_SALA', { codigoSala: codigo });
+
+  const sair = () => logout().catch(() => setErro('Não foi possível sair da conta. Tente de novo.'));
 
   const handleSubmitCodigo = (event) => {
     event.preventDefault();
@@ -90,7 +89,7 @@ export default function Home() {
         <span className={styles.brand}>Crazy Chess</span>
         <span className={styles.user}>
           <span className={styles.userName}>{user?.nome}</span>
-          <button type="button" className={styles.logout} onClick={logout}>Sair</button>
+          <button type="button" className={styles.logout} onClick={sair}>Sair</button>
         </span>
       </header>
 

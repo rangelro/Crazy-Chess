@@ -46,7 +46,7 @@ export default function Game() {
       return undefined;
     }
 
-    const { codigoSala, tokenJogador } = sessao;
+    const { codigoSala } = sessao;
     setJogadorCor(sessao.papel);
     let posicao = null;
 
@@ -81,7 +81,7 @@ export default function Game() {
     // Vale para a abertura da tela e para cada reconexão: reentrar faz o servidor reenviar o estado.
     const pararStatus = socketService.onStatus((status) => {
       setConexao(status);
-      if (status === 'conectado') socketService.send('ENTRAR_SALA', { codigoSala, tokenJogador });
+      if (status === 'conectado') socketService.send('ENTRAR_SALA', { codigoSala });
     });
     socketService.connect().catch(() => {});
 

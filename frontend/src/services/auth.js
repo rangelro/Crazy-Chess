@@ -25,12 +25,13 @@ async function request(path, options = {}) {
 
 const post = (rota, dados) => request(`/api/auth/${rota}`, { method: 'POST', ...(dados ? { body: JSON.stringify(dados) } : {}) });
 
-function expiraLogo(token) {
+// Milissegundos até o token vencer; 0 se não der para ler.
+export function restante(token) {
   try {
     const { exp } = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return exp * 1000 < Date.now() + 30_000;
+    return Math.max(0, exp * 1000 - Date.now());
   } catch {
-    return true;
+    return 0;
   }
 }
 
@@ -38,14 +39,14 @@ export const authService = {
   config: () => request('/api/auth/config'),
   register: (nome, email, senha) => post('register', { nome, email, senha }),
   login: (email, senha) => post('login', { email, senha }),
-  loginGoogle: (credential, senha) => post('google', { credential, ...(senha ? { senha } : {}) }),
+  loginGoogle: (credential, opcoes = {}) => post('google', { credential, ...opcoes }), // opcoes: { senha } ou { assumir: true }
   refresh: () => (refreshEmCurso ??= post('refresh').finally(() => { refreshEmCurso = null; })),
-  logout: async () => { try { await post('logout'); } finally { accessToken = null; } },
+  logout: async () => { await post('logout'); accessToken = null; },
   token: () => accessToken,
 
   // Token pronto para uso; renova se faltar, estiver vencendo ou o servidor o tiver recusado.
   tokenValido: async (forcar = false) => {
-    if (!forcar && accessToken && !expiraLogo(accessToken)) return accessToken;
+    if (!forcar && accessToken && restante(accessToken) > 30_000) return accessToken;
     try {
       return (await authService.refresh()).accessToken;
     } catch (error) {

@@ -5,7 +5,6 @@ import { createServer } from 'node:http';
 import jwt from 'jsonwebtoken';
 import { createApplication } from '../src/bootstrap/create-server.js';
 import { GoogleVerifier } from '../src/modules/auth/google.js';
-import { MemoryRoomRepository } from '../src/modules/persistence/repository.js';
 
 const CLIENTE = 'cliente-de-teste.apps.googleusercontent.com';
 const par = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -19,7 +18,7 @@ const com = (nome: string, corpo: (a: { post: (rota: string, b?: unknown, h?: Re
   const chaves = createServer((_req, res) => res.end(JSON.stringify({ keys: [{ ...par.publicKey.export({ format: 'jwk' }), kid: 'k1' }] })));
   await new Promise<void>((r) => chaves.listen(0, r));
   const url = `http://127.0.0.1:${(chaves.address() as { port: number }).port}`;
-  const app = await createApplication({ port: 0, jwtAccessSecret: 'a', jwtRefreshSecret: 'r', accessTokenTtl: '15m', refreshTokenTtl: '7d', isProduction: false }, new MemoryRoomRepository(), new GoogleVerifier(CLIENTE, url));
+  const app = await createApplication({ port: 0, jwtAccessSecret: 'a', jwtRefreshSecret: 'r', accessTokenTtl: '15m', refreshTokenTtl: '7d', isProduction: false }, { google: new GoogleVerifier(CLIENTE, url) });
   await new Promise<void>((r) => app.server.listen(0, r));
   const base = `http://127.0.0.1:${(app.server.address() as { port: number }).port}/api/auth/`;
   const post = (rota: string, b: unknown = {}, h = {}) => fetch(base + rota, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) });
@@ -59,4 +58,30 @@ com('conta com senha só é ligada ao Google depois de confirmar a senha', async
   assert.equal((await ligada.json()).usuario.id, conta.id);
   assert.equal((await post('google', { credential: credencial() })).status, 201);
   assert.equal((await post('login', { email: 'ana@x.test', senha: 'segura123' })).status, 201);
+});
+
+com('quem não sabe a senha só assume a conta se o Google for autoridade sobre o e-mail', async ({ post, base }) => {
+  await post('register', { nome: 'Intruso', email: 'ana@gmail.com', senha: 'segura123' });
+  const intruso = await (await post('login', { email: 'ana@gmail.com', senha: 'segura123' })).json();
+  const credential = credencial({ email: 'ana@gmail.com' });
+  assert.equal((await (await post('google', { credential })).json()).codigo, 'VINCULAR_OU_ASSUMIR');
+  assert.equal((await post('google', { credential, assumir: true })).status, 201);
+  assert.equal((await post('login', { email: 'ana@gmail.com', senha: 'segura123' })).status, 401);
+  assert.equal((await fetch(base + 'me', { headers: { authorization: `Bearer ${intruso.accessToken}` } })).status, 401);
+
+  await post('register', { nome: 'Bia', email: 'bia@x.test', senha: 'segura123' });
+  const externo = credencial({ sub: 'g2', email: 'bia@x.test' });
+  assert.equal((await post('google', { credential: externo, assumir: true })).status, 409);
+  assert.equal((await post('login', { email: 'bia@x.test', senha: 'segura123' })).status, 201);
+});
+
+com('Google fora do ar responde 503 sem repetir a busca a cada pedido', async ({ post }) => {
+  let buscas = 0;
+  const fora = createServer((_req, res) => { buscas++; res.writeHead(500).end(); });
+  await new Promise<void>((r) => fora.listen(0, r));
+  const google = new GoogleVerifier(CLIENTE, `http://127.0.0.1:${(fora.address() as { port: number }).port}`);
+  for (const r of await Promise.allSettled(Array.from({ length: 5 }, () => google.verificar(credencial())))) assert.equal((r as PromiseRejectedResult).reason.status, 503);
+  fora.close();
+  assert.equal(buscas, 1);
+  assert.equal((await post('google', { credential: credencial() })).status, 201);
 });

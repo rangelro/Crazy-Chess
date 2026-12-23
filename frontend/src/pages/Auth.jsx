@@ -16,14 +16,14 @@ const TEXTOS = {
 export default function Auth({ register = false }) {
   const { user, loading, ...auth } = useAuth();
   const [form, setForm] = useState({ nome: '', email: '', senha: '' });
-  const [credential, setCredential] = useState(null); // credencial do Google à espera da senha
+  const [vinculo, setVinculo] = useState(null); // credencial do Google à espera da senha
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   if (loading) return <div className="game-route-loading">Restaurando sessão...</div>;
   if (user) return <Navigate to="/" replace />;
 
-  const modo = credential ? 'vincular' : register ? 'criar' : 'entrar';
+  const modo = vinculo ? 'vincular' : register ? 'criar' : 'entrar';
   const { titulo, lede, botao } = TEXTOS[modo];
   const set = (campo) => (event) => setForm({ ...form, [campo]: event.target.value });
 
@@ -43,17 +43,17 @@ export default function Auth({ register = false }) {
 
   const entrarComGoogle = async (recebida) => {
     const erro = await executar(() => auth.loginGoogle(recebida));
-    if (erro?.codigo !== 'VINCULAR') return;
+    if (!erro?.codigo?.startsWith('VINCULAR')) return;
     setError('');
     setForm((atual) => ({ ...atual, senha: '' }));
-    setCredential(recebida);
+    setVinculo({ credential: recebida, podeAssumir: erro.codigo === 'VINCULAR_OU_ASSUMIR' });
   };
 
   const submit = (event) => {
     event.preventDefault();
     if (modo === 'criar' && form.nome.trim().length < 2) return setError('Informe seu nome.');
     if (form.senha.length < 8) return setError('A senha deve ter ao menos 8 caracteres.');
-    if (modo === 'vincular') return executar(() => auth.loginGoogle(credential, form.senha));
+    if (modo === 'vincular') return executar(() => auth.loginGoogle(vinculo.credential, { senha: form.senha }));
     if (modo === 'criar') return executar(() => auth.register(form.nome, form.email, form.senha));
     return executar(() => auth.login(form.email, form.senha));
   };
@@ -70,7 +70,19 @@ export default function Auth({ register = false }) {
         {error && <p className={styles.error} role="alert">{error}</p>}
         <Button type="submit" fullWidth size="lg" disabled={busy}>{busy ? 'Aguarde...' : botao}</Button>
         {modo === 'vincular' ? (
-          <p className={styles.switch}><button type="button" onClick={() => { setCredential(null); setError(''); }}>Cancelar</button></p>
+          <>
+            {vinculo.podeAssumir && (
+              <p className={styles.switch}>
+                Não sabe a senha?{' '}
+                <button type="button" disabled={busy} onClick={() => executar(() => auth.loginGoogle(vinculo.credential, { assumir: true }))}>
+                  Usar só o Google
+                </button>
+                <br />
+                A senha antiga deixa de valer.
+              </p>
+            )}
+            <p className={styles.switch}><button type="button" onClick={() => { setVinculo(null); setError(''); }}>Cancelar</button></p>
+          </>
         ) : (
           <>
             <BotaoGoogle className={styles.google} onCredential={entrarComGoogle} />

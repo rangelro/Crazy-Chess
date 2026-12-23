@@ -79,3 +79,24 @@ it('não disputa a partida com outra aba nem insiste após sair', async () => {
   await aguardar(60_000);
   expect(sockets).toHaveLength(2);
 });
+
+it('manda um token novo antes de o atual vencer, sem cair', async () => {
+  const token = (s) => `x.${btoa(JSON.stringify({ exp: Date.now() / 1000 + s }))}.x`;
+  authService.tokenValido.mockResolvedValueOnce(token(900));
+  await conectar();
+  const novo = token(1800);
+  authService.tokenValido.mockResolvedValueOnce(novo);
+  await aguardar(779_000);
+  expect(ultimo().enviadas).toHaveLength(1);
+  await aguardar(2_000);
+  expect(ultimo().enviadas.at(-1)).toEqual({ acao: 'AUTENTICAR', token: novo });
+  expect(sockets).toHaveLength(1);
+});
+
+it('sessão encerrada pelo servidor renova o token antes de voltar', async () => {
+  await conectar();
+  ultimo().close(4003);
+  await aguardar(1_000);
+  expect(authService.tokenValido).toHaveBeenLastCalledWith(true);
+  ultimo().receber({ acao: 'AUTENTICADO' });
+});

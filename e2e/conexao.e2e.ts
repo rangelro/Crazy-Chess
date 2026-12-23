@@ -41,28 +41,32 @@ test('terceiro não entra em sala cheia nem toma o lugar de quem caiu', async ()
   await tentar();
 });
 
-test('servidor reinicia: a pessoa entra de novo e retoma o lugar', async () => {
-  const p = await jogo.abrir();
-  const oponente = await jogo.abrir();
-  await jogo.cadastrar(p, 'volta');
-  await jogo.cadastrar(oponente, 'rival');
-  await p.getByRole('button', { name: 'Criar sala' }).click();
-  const codigo = await codigoDaSala(p);
-  await lance(p, 'd2', 'd4');
+test('servidor reinicia: a partida continua sem novo login', async () => {
+  const mesa = await jogo.par();
+  await jogar(mesa, 'd2-d4');
   await jogo.desligar();
-  await p.getByText('Sem conexão. Tentando voltar à partida...').waitFor();
+  await mesa.pretas.getByText('Sem conexão. Tentando voltar à partida...').waitFor();
   await jogo.ligar();
-  await p.getByRole('heading', { name: 'Entre na partida' }).waitFor({ timeout: 20_000 });
-  await jogo.cadastrar(p, 'volta');
-  await p.goto(`${jogo.url}/game`);
-  assert.equal(await codigoDaSala(p), codigo);
-  assert.equal(await conteudo(p, 'd4'), 'peão branco');
+  await jogar({ brancas: mesa.pretas, pretas: mesa.brancas }, 'd7-d5 c2-c4');
+  assert.equal(await conteudo(mesa.pretas, 'c4'), 'peão branco');
+});
+
+test('sair da conta em uma aba encerra a partida aberta na outra', async () => {
+  const p = await jogo.abrir();
+  await jogo.cadastrar(p, 'saida');
+  await p.getByRole('button', { name: 'Criar sala' }).click();
+  await codigoDaSala(p);
+  const outra = await p.context().newPage();
+  await outra.goto(jogo.url);
+  await naHome(outra);
+  await outra.getByRole('button', { name: 'Sair' }).click();
+  await p.getByRole('heading', { name: 'Entre na partida' }).waitFor();
 });
 
 test('sala que não existe mais e rotas desconhecidas levam à home com aviso', async () => {
   const p = await jogo.abrir();
   await jogo.cadastrar(p, 'perdida');
-  await p.evaluate(() => localStorage.setItem('sessao', JSON.stringify({ codigoSala: 'SUMIU', papel: 'branco', tokenJogador: 'x', email: 'perdida@crazychess.test' })));
+  await p.evaluate(() => localStorage.setItem('sessao', JSON.stringify({ codigoSala: 'SUMIU', papel: 'branco', email: 'perdida@crazychess.test' })));
   await p.goto(`${jogo.url}/game`);
   await p.getByText('Não deu para voltar à sala SUMIU: Sala não encontrada.').waitFor();
   await p.goto(`${jogo.url}/rooms`);

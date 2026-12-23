@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { createApplication } from '../backend/src/bootstrap/create-server.js';
 import { GoogleVerifier } from '../backend/src/modules/auth/google.js';
+import { MemoryContaRepository } from '../backend/src/modules/persistence/contas.js';
 import { MemoryRoomRepository } from '../backend/src/modules/persistence/repository.js';
 
 export const SENHA = 'senha-de-teste';
@@ -20,12 +21,12 @@ export async function subirJogo({ webgl = false } = {}) {
   const chaves = createServer((_req, res) => res.end(JSON.stringify({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] })));
   await new Promise<void>((r) => chaves.listen(0, r));
   const google = new GoogleVerifier(CLIENTE, `http://127.0.0.1:${(chaves.address() as { port: number }).port}`);
-  const salas = new MemoryRoomRepository(); // sobrevive a reiniciar(), como o Postgres
+  const salas = new MemoryRoomRepository(), contas = new MemoryContaRepository(); // sobrevivem a um reinício, como o Postgres
   let porta = 0;
   let mesas = 0;
   let app: Awaited<ReturnType<typeof createApplication>>;
   const ligar = async () => {
-    app = await createApplication(config, salas, google);
+    app = await createApplication(config, { salas, contas, google });
     await new Promise<void>((r) => app.server.listen(porta, r));
     porta = (app.server.address() as { port: number }).port;
   };
