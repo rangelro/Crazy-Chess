@@ -57,10 +57,7 @@ export default function Game() {
         const ladoOponente = papel === 'branco' ? 'preto' : 'branco';
         setOponente(players?.[ladoOponente]?.conectado ? ladoOponente : null);
       } else if (message.action === 'MOVIMENTOS_PERMITIDOS') {
-        setOpcoesRevive(message.opcoesReviviveis || []);
-        if ((message.opcoesReviviveis || []).length > 0) {
-          setShowReviveModal(true);
-        }
+        setOpcoesRevive(message.opcoesReviviveis || []); // a janela só abre depois de escolhida a casa de destino
       } else if (message.action === 'PROMOCAO_PENDENTE') {
         setPromocaoPendente({ origem: message.origem, destino: message.destino, opcoes: message.opcoes || [] });
       }
@@ -109,6 +106,9 @@ export default function Game() {
 
       setCasaSelecionada(origem);
       setMovimentosPermitidos(response.movimentos || []);
+      if (cartaId === 'reviver_aliado') {
+        setErroJogo(response.movimentos?.length ? '' : 'Para reviver, escolha um bispo seu com uma casa livre ao lado. É preciso já ter perdido uma peça.');
+      }
     } catch (error) {
       setCasaSelecionada(null);
       setMovimentosPermitidos([]);
@@ -337,7 +337,7 @@ export default function Game() {
 
         <Modal
           isOpen={showReviveModal}
-          title="Selecionar Peça para Reviver"
+          title="Qual peça volta ao jogo?"
           size="md"
           onClose={() => setShowReviveModal(false)}
         >
@@ -364,7 +364,7 @@ export default function Game() {
                       setCartaSelecionada(null);
                     }}
                   >
-                    Reviver {opcao.tipo} ({opcao.cor})
+                    Reviver {opcao.tipo === 'peao' ? 'peão' : opcao.tipo}
                   </Button>
                 ))}
               </div>

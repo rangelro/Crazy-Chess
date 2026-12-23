@@ -18,6 +18,12 @@ describe('rastrearPecas', () => {
     expect(depois.capturadas).toEqual([]);
   });
 
+  it('leva os poderes ativos junto com a peça', () => {
+    const tabuleiro = montar([[6, 0, 'branco', 'peao'], [6, 1, 'branco', 'peao']]);
+    tabuleiro[6][1].modificadores = ['marcha_lateral'];
+    expect(rastrearPecas(RASTRO_VAZIO, tabuleiro).pecas.map((p) => p.modificadores)).toEqual([[], ['marcha_lateral']]);
+  });
+
   it('separa a peça capturada da que capturou', () => {
     const antes = rastrearPecas(RASTRO_VAZIO, montar([[4, 4, 'branco', 'peao'], [3, 3, 'preto', 'peao'], [1, 0, 'preto', 'peao']]));
     const depois = rastrearPecas(antes, montar([[3, 3, 'branco', 'peao'], [1, 0, 'preto', 'peao']]));

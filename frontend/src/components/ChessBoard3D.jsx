@@ -7,6 +7,7 @@ import { squareToPosition } from '../game3d/coordinates';
 import { createFrameTexture, FRAME_GEOMETRY, FRAME_HEIGHT } from '../game3d/moldura';
 import { RASTRO_VAZIO, rastrearPecas } from '../game3d/pecas';
 import { CAMERA_FOV, getBoardRotation, getPlayerCamera } from '../game3d/view';
+import { CARTAS } from './IlustracaoCarta';
 import styles from './ChessBoard3D.module.css';
 
 const SQUARE_TOP = .06;
@@ -222,6 +223,67 @@ function PieceShape({ tipo, color, dark }) {
   return <Pawn color={color} dark={dark} />;
 }
 
+const POWER_COLOR = '#8fc7ff';
+const PIECE_TOP = { peao: 1, torre: 1.03, cavalo: 1.3, bispo: 1.32, rainha: 1.2, rei: 1.56 };
+const powerTextures = new Map();
+
+function getPowerTexture(id) {
+  if (!powerTextures.has(id)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.beginPath();
+    ctx.arc(64, 64, 57, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f1c2a';
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = POWER_COLOR;
+    ctx.stroke();
+    ctx.fillStyle = '#e4f2ff';
+    ctx.font = '700 78px "Segoe UI Symbol", "DejaVu Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(CARTAS[id]?.poder ?? '★', 64, 68);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    powerTextures.set(id, texture);
+  }
+  return powerTextures.get(id);
+}
+
+// Anel na base e selo sobre a peça que recebeu uma carta; somem quando ela gasta o poder.
+function Powers({ peca, reducedMotion }) {
+  const ring = useRef();
+  const time = useRef(0);
+
+  useFrame((_, elapsed) => {
+    if (reducedMotion || !ring.current) return;
+    time.current += Math.min(elapsed, .05);
+    const arriving = 1 - THREE.MathUtils.smoothstep(time.current, 0, .5);
+    ring.current.scale.setScalar(1 + arriving * 1.4);
+    ring.current.material.opacity = .75 + Math.sin(time.current * 3) * .2;
+  });
+
+  return (
+    <>
+      <mesh ref={ring} position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[.38, .47, 48]} />
+        <meshBasicMaterial color={POWER_COLOR} transparent opacity={.9} toneMapped={false} />
+      </mesh>
+      {peca.modificadores.map((id, index) => (
+        <sprite
+          key={id}
+          position={[(index - (peca.modificadores.length - 1) / 2) * .4, PIECE_TOP[peca.tipo] * .8 + .24, 0]}
+          scale={.36}
+        >
+          <spriteMaterial map={getPowerTexture(id)} toneMapped={false} />
+        </sprite>
+      ))}
+    </>
+  );
+}
+
 function Piece({ peca, capturada }) {
   const ref = useRef();
   const [x, , z] = squareToPosition(peca.linha, peca.coluna);
@@ -266,6 +328,7 @@ function Piece({ peca, capturada }) {
       <group rotation={[0, dark ? Math.PI : 0, 0]} scale={.8}>
         <PieceShape tipo={peca.tipo} color={color} dark={dark} />
       </group>
+      {!capturada && peca.modificadores.length > 0 && <Powers peca={peca} reducedMotion={reducedMotion} />}
     </group>
   );
 }

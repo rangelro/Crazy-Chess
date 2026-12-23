@@ -1,3 +1,4 @@
+import { CARTAS } from './IlustracaoCarta';
 import styles from './ChessBoard2D.module.css';
 
 const PIECE_SYMBOL = {
@@ -28,6 +29,7 @@ export default function ChessBoard2D({ tabuleiro, jogadorCor, casaSelecionada, m
         {colIndex === 0 && <span className={styles.rank}>{8 - linha}</span>}
         {rowIndex === 7 && <span className={styles.file}>{files[coluna]}</span>}
         {peca && <span className={`${styles.piece} ${peca.cor === 'branco' ? styles.whitePiece : styles.blackPiece}`}>{PIECE_SYMBOL[peca.cor][peca.tipo]}</span>}
+        {peca?.modificadores?.length > 0 && <span className={styles.power}>{peca.modificadores.map((id) => CARTAS[id]?.poder)}</span>}
         {destino && <span className={styles.dot} />}
       </button>;
     }))}

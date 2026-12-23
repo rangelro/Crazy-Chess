@@ -6,7 +6,7 @@ export const RASTRO_VAZIO = { tabuleiro: null, pecas: [], capturadas: [], proxim
 export function rastrearPecas(anterior, tabuleiro) {
   const livres = new Set(anterior.pecas);
   const pecas = tabuleiro.flatMap((casas, linha) => casas.flatMap((peca, coluna) => (
-    peca ? [{ id: null, tipo: peca.tipo, cor: peca.cor, linha, coluna }] : []
+    peca ? [{ id: null, tipo: peca.tipo, cor: peca.cor, modificadores: peca.modificadores ?? [], linha, coluna }] : []
   )));
 
   const casar = (criterio) => pecas.forEach((peca) => {
