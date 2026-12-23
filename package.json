@@ -8,6 +8,7 @@
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "tsx watch backend/src/index.ts",
     "dev:frontend": "npm --prefix frontend run dev",
+    "seed:dev": "node scripts/seed-dev.mjs",
     "build": "npm run build:backend && npm --prefix frontend run build",
     "build:backend": "tsc -p backend/tsconfig.json",
     "test": "tsx --test backend/test/**/*.test.ts",

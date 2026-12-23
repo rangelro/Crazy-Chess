@@ -110,6 +110,7 @@ DATABASE_URL=postgres://usuario:senha@host:5432/crazy_chess npm start
 | --- | --- |
 | `npm run dev` | Backend em watch e frontend Vite. |
 | `npm run dev:backend` | Backend TypeScript em watch. |
+| `npm run seed:dev` | Cria duas contas de teste no backend local (repita após reiniciá-lo). |
 | `npm run build` | Compila backend e frontend. |
 | `npm start` | Inicia o backend compilado. |
 | `npm test` | Executa testes unitários e de integração sem Postgres externo. |
