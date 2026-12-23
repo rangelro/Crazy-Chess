@@ -16,8 +16,9 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgres://crazy_chess:crazy_chess@postgres:5432/crazy_chess
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-compose-access-secret-change-me}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-compose-refresh-secret-change-me}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?defina no arquivo .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?defina no arquivo .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports: ["3001:3000"]
     depends_on:
       postgres:
