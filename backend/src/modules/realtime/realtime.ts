@@ -21,7 +21,7 @@ export class RealtimeGateway implements StatePublisher {
     if(!ctx)return;const room=s.get(ctx.codigoSala);if(!room)return;
     if(d.acao==='PEDIR_MOVIMENTOS_VALIDOS'){const r=s.moves(room,ctx.papel,d.origem,d.cartaId);if(r.movimentos.length||ctx.papel===room.turno)this.send(ws,{acao:'MOVIMENTOS_PERMITIDOS',...r});return;}
     if(d.acao==='TENTATIVA_MOVIMENTO'){if(ctx.papel!=='espectador'&&s.requiresPromotion(room,d.origem,d.destino)&&!d.promocao){this.send(ws,{acao:'PROMOCAO_PENDENTE',origem:d.origem,destino:d.destino,opcoes:['rainha','torre','bispo','cavalo']});return;}s.move(room,ctx.papel,d.origem,d.destino,d.promocao);}
-    if(d.acao==='USAR_CARTA')s.card(room,ctx.papel,d);
+    if(d.acao==='USAR_CARTA'&&!s.card(room,ctx.papel,d))this.send(ws,{acao:'ERRO_CARTA',mensagem:s.motivoRecusaCarta(room,ctx.papel,d)});
   }
   private bind(ws:WebSocket,room:Sala,role:Papel,supplied?:string){this.leave(ws);if(role!=='espectador'){for(const [old,c] of this.sockets)if(old!==ws&&c.codigoSala===room.codigo&&c.papel===role){this.sockets.delete(old);old.close(4001,'Reconectado por outro cliente');}this.service!.connect(room,role,supplied);}this.sockets.set(ws,{codigoSala:room.codigo,papel:role});this.send(ws,{acao:'SALA_ATRIBUIDA',sala:{codigo:room.codigo,papel:role,tokenJogador:role==='espectador'?null:room.jogadores[role].token}});this.publish(room);this.publishRooms();}
   private leave(ws:WebSocket){const c=this.sockets.get(ws);if(!c)return;this.sockets.delete(ws);const room=this.service?.get(c.codigoSala);if(room&&c.papel!=='espectador')this.service!.disconnect(room,c.papel);}

@@ -49,6 +49,7 @@ export default function Game() {
     const unsubscribe = socketService.onMessage((message) => {
       if (message.action === 'ESTADO_ATUALIZADO') {
         setSala(message.estado);
+        setErroJogo('');
         setCasaSelecionada(null);
         setMovimentosPermitidos([]);
         setReviveDestinoPendente(null);
@@ -58,6 +59,8 @@ export default function Game() {
         setOponente(players?.[ladoOponente]?.conectado ? ladoOponente : null);
       } else if (message.action === 'MOVIMENTOS_PERMITIDOS') {
         setOpcoesRevive(message.opcoesReviviveis || []); // a janela só abre depois de escolhida a casa de destino
+      } else if (message.action === 'ERRO_CARTA') {
+        setErroJogo(message.mensagem);
       } else if (message.action === 'PROMOCAO_PENDENTE') {
         setPromocaoPendente({ origem: message.origem, destino: message.destino, opcoes: message.opcoes || [] });
       }
