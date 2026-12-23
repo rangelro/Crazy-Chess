@@ -24,6 +24,7 @@ motivoRecusaCarta(room:Sala,role:Papel,data:{cartaId:CartaId;origem:Casa}):strin
   if(j.cartaUsadaNesteTurno)return 'Você já usou uma carta neste turno.';
   if(!j.mao.some(c=>c.id===data.cartaId))return 'Essa carta não está na sua mão.';
   if(p?.cor!==role)return 'Escolha uma peça sua para receber a carta.';
+  if(p.modificadores.some(m=>m===data.cartaId))return 'Essa peça já tem esse poder. Mova-a antes de usar a carta de novo.';
   if(data.cartaId==='marcha_lateral'&&p.tipo!=='peao')return 'A Marcha Lateral só funciona em peões.';
   if(data.cartaId==='reviver_aliado'&&p.tipo!=='bispo')return 'Só um bispo pode reviver uma peça.';
   return estaEmXeque(role,room.tabuleiro)?'Seu rei está em xeque, e essa carta não o protege.':'Essa carta não pode ser usada aí.';

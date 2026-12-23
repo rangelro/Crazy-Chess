@@ -18,3 +18,17 @@ test('recusa de carta vem com o motivo',()=>{
   assert.equal(service.card(room,'branco',{cartaId:'marcha_lateral',origem:peao}),true);
   assert.match(recusa('branco','salto_cavaleiro',torre),/já usou uma carta/);
 });
+
+test('carta repetida na mesma peça é recusada sem ser gasta',()=>{
+  for(const cartaId of ['marcha_lateral','salto_cavaleiro'] as const){
+    const service=new RoomService(new MemoryRoomRepository(),publisher);const room=service.create('repetida');const branco=room.jogadores.branco;
+    branco.mao=[cartaId,cartaId].map(id=>({id,nome:id,descricao:''}));
+    const origem={linha:6,coluna:0};
+    assert.equal(service.card(room,'branco',{cartaId,origem}),true);
+    branco.cartaUsadaNesteTurno=false;
+    assert.equal(service.card(room,'branco',{cartaId,origem}),false);
+    assert.match(service.motivoRecusaCarta(room,'branco',{cartaId,origem}),/já tem esse poder/);
+    assert.equal(branco.mao.length,1);
+    assert.equal(branco.cartaUsadaNesteTurno,false);
+  }
+});
