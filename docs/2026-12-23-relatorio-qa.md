@@ -1,0 +1,50 @@
+# Relatório de QA: 23/12/2026
+
+Rodada única sobre o commit do acabamento do tabuleiro e da mão fixa, com testes unitários, integração, mutação, WebSocket hostil e ponta a ponta com dois jogadores.
+
+## Resultado da rodada
+
+| Etapa | Resultado |
+| --- | --- |
+| Testes existentes | Backend 23/23, frontend 17/17 |
+| Perft em 6 posições | 6/6: o gerador de lances está correto |
+| Testes novos de regras e cartas | 14 de 28 falharam |
+| Testes novos de HTTP e autenticação | 9 de 12 falharam |
+| WebSocket hostil | 6 de 23 mensagens derrubavam o servidor |
+| Mutação | Backend 46,1% (1767 mutantes), frontend 35,0% (326) |
+
+O índice de mutação foi medido antes das correções e dos testes novos, e não foi refeito.
+
+## Defeitos corrigidos
+
+| Gravidade | Defeito |
+| --- | --- |
+| Crítico | Mensagem malformada derrubava o servidor |
+| Crítico | `promocao` transformava qualquer peça em qualquer lance |
+| Crítico | O lugar de quem caía era entregue a outra pessoa |
+| Crítico | O WebSocket aceitava jogadores sem login |
+| Crítico | Rei com Salto em L era tratado como roque e apagava um peão |
+| Crítico | Após uma queda de conexão, a partida ficava parada até recarregar |
+| Alto | Reiniciar o Postgres derrubava o backend |
+| Alto | Um e-mail gigante travava o servidor |
+| Alto | Reviver aceitava casa fora do tabuleiro |
+| Alto | Peão com Salto criava ou capturava en passant errado |
+| Alto | Peão promovia na própria primeira fileira |
+| Alto | Mate era declarado mesmo com Reviver capaz de bloquear |
+| Alto | Sem WebGL, o tabuleiro ficava vazio |
+| Alto | Clicar no alto da peça 3D escolhia a casa de trás |
+| Alto | Recarregar `/game` ou `/login` em produção dava 404 |
+| Alto | Sair pelo "voltar" do navegador prendia a partida |
+| Médio | Sala inexistente travava a tela; cadastro duplicado; gravações fora de ordem; encerramento preso; janela do Reviver perdida; fim de jogo sem vencedor; logout deixava a partida para outra conta; erros técnicos na tela; salas nunca removidas; cookie sem prazo; CORS incompleto; interface compilada antiga; segredos padrão no Docker |
+| Baixo | Sessão local corrompida, contexto WebGL perdido, repetição com en passant impossível, senha longa cortada, login visível para quem já entrou, carta marcada ignorada no lance, `.env` não lido |
+
+## Decisões de regra
+
+- **Afogamento:** quem ainda tem uma carta que cria um lance não está afogado.
+- **Reviver:** um peão não pode voltar na última fileira.
+
+## Pendências conhecidas
+
+- As contas ficam só na memória do servidor e somem quando ele reinicia. O lugar na partida é recuperado pelo token salvo no navegador.
+- Não há limite de tentativas de login.
+- `drizzle-orm`, `drizzle-kit` e `c8` têm avisos no `npm audit` que exigem troca de versão com quebra.

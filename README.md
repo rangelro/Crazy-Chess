@@ -5,7 +5,7 @@ Jogo de xadrez multiplayer em tempo real com cartas especiais. O frontend React 
 ## Recursos
 
 - Partidas em tempo real via WebSocket.
-- Autenticação por JWT: cadastro, login, sessão renovável e logout.
+- Autenticação por JWT, com e-mail e senha ou conta Google: cadastro, login, sessão renovável e logout.
 - Persistência de salas no Postgres.
 - Cartas especiais: cada jogador começa com uma Marcha Lateral, um Salto do Cavalo e um Reviver Aliado, sem reposição.
 - Healthcheck HTTP em `GET /health`.
@@ -63,7 +63,7 @@ A tabela `rooms` é criada automaticamente na inicialização. Também é possí
 
 ## Docker Compose
 
-O Compose cria Postgres e a aplicação, já com `DATABASE_URL` configurada:
+O Compose cria Postgres e a aplicação, já com `DATABASE_URL` configurada. Defina `JWT_ACCESS_SECRET` e `JWT_REFRESH_SECRET` no `.env` antes:
 
 ```bash
 docker compose up --build
@@ -99,10 +99,19 @@ DATABASE_URL=postgres://usuario:senha@host:5432/crazy_chess npm start
 | `JWT_REFRESH_SECRET` | — | Obrigatório em produção; assina refresh tokens. |
 | `JWT_ACCESS_TTL` | `15m` | Duração do access token. |
 | `JWT_REFRESH_TTL` | `7d` | Duração do refresh token. |
+| `GOOGLE_CLIENT_ID` | — | Client ID do Google. Sem ele, o botão do Google não aparece. |
+
+Copie `.env.example` para `.env`: o arquivo é lido por `npm run dev`, `npm start` e `docker compose`.
 
 ## Autenticação HTTP
 
 `POST /api/auth/register` e `POST /api/auth/login` recebem nome (somente cadastro), e-mail e senha de pelo menos oito caracteres. Ambos retornam um access token; envie-o como `Authorization: Bearer <jwt>` para `GET /api/auth/me`. O refresh token é um cookie `HttpOnly`, `SameSite=Lax` (e `Secure` em produção), rotacionado por `POST /api/auth/refresh` e revogado por `POST /api/auth/logout`.
+
+### Login com Google
+
+O navegador recebe do botão do Google um ID token e o envia para `POST /api/auth/google` (`{ credential }`). O servidor confere assinatura, destinatário, emissor, validade e e-mail verificado, e então emite os mesmos JWT do login por e-mail. A primeira entrada cria a conta. Se o e-mail já tiver conta com senha, a resposta é `409` com `codigo: "VINCULAR"`, e o pedido deve ser repetido com `senha` uma única vez para ligar as duas.
+
+Para configurar, crie no [Google Cloud](https://console.cloud.google.com/auth/clients) um cliente OAuth do tipo **Aplicativo da Web**, adicione as origens do jogo (em desenvolvimento, `http://localhost` e `http://localhost:5173`) e coloque o Client ID em `GOOGLE_CLIENT_ID`. O Client Secret não é usado.
 
 ## Scripts
 
@@ -113,9 +122,13 @@ DATABASE_URL=postgres://usuario:senha@host:5432/crazy_chess npm start
 | `npm run seed:dev` | Cria duas contas de teste no backend local (repita após reiniciá-lo). |
 | `npm run build` | Compila backend e frontend. |
 | `npm start` | Inicia o backend compilado. |
-| `npm test` | Executa testes unitários e de integração sem Postgres externo. |
+| `npm test` | Executa testes unitários e de integração do backend sem Postgres externo. |
+| `npm --prefix frontend test` | Executa os testes unitários do frontend. |
+| `npm run test:e2e` | Compila e testa o jogo no Chrome, com dois jogadores. |
 | `npm run coverage` | Gera cobertura com c8. |
 | `npm run db:migrate` | Cria a tabela de salas no Postgres configurado. |
+
+Os casos de teste estão descritos em [docs/testes.md](docs/testes.md).
 
 O teste de persistência Postgres é condicional. Para incluí-lo na suíte, forneça `DATABASE_URL`:
 
@@ -127,8 +140,11 @@ DATABASE_URL=postgres://usuario:senha@localhost:5432/crazy_chess npm test
 
 O endpoint é `/ws`. O backend preserva as ações consumidas pelo frontend:
 
+A primeira mensagem deve ser `AUTENTICAR`; antes dela, qualquer outra ação recebe `ERRO_AUTENTICACAO`. O lugar na sala pertence à conta, mesmo desconectada.
+
 | Cliente → servidor | Payload relevante |
 | --- | --- |
+| `AUTENTICAR` | `token` (access token) |
 | `CRIAR_SALA` | `codigoSala` opcional |
 | `ENTRAR_SALA` | `codigoSala`, `tokenJogador` opcional, `forcarEspectador` opcional |
 | `LISTAR_SALAS` | — |
@@ -137,7 +153,7 @@ O endpoint é `/ws`. O backend preserva as ações consumidas pelo frontend:
 | `USAR_CARTA` | `cartaId`, `origem`, `destino` e `indiceRevivido` quando aplicável |
 | `SAIR_SALA` | — |
 
-As principais respostas são `CONEXAO_ESTABELECIDA`, `SALAS_ATIVAS`, `SALA_ATRIBUIDA`, `ESTADO_ATUALIZADO`, `MOVIMENTOS_PERMITIDOS`, `SALA_SAIDA`, `ERRO_SALA` e `ERRO_CARTA` (com o motivo da recusa em `mensagem`).
+As principais respostas são `CONEXAO_ESTABELECIDA`, `AUTENTICADO`, `SALAS_ATIVAS`, `SALA_ATRIBUIDA`, `ESTADO_ATUALIZADO`, `MOVIMENTOS_PERMITIDOS`, `SALA_SAIDA`, `ERRO_SALA` e `ERRO_CARTA` (com o motivo da recusa em `mensagem`).
 
 
 ## Prints da aplicação
