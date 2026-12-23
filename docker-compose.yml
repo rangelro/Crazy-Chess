@@ -4,8 +4,10 @@ services:
     environment:
       POSTGRES_DB: crazy_chess
       POSTGRES_USER: crazy_chess
-      POSTGRES_PASSWORD: crazy_chess
-    ports: ["5432:5432"]
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no arquivo .env}
+    # Sem porta publicada: só a aplicação fala com o banco, pela rede interna.
+    volumes: ["dados:/var/lib/postgresql/data"]
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U crazy_chess -d crazy_chess"]
       interval: 5s
@@ -15,10 +17,16 @@ services:
     build: .
     environment:
       PORT: 3000
-      DATABASE_URL: postgres://crazy_chess:crazy_chess@postgres:5432/crazy_chess
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-compose-access-secret-change-me}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-compose-refresh-secret-change-me}
+      DATABASE_URL: postgres://crazy_chess:${POSTGRES_PASSWORD:?defina no arquivo .env}@postgres:5432/crazy_chess
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?defina no arquivo .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?defina no arquivo .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
     ports: ["3001:3000"]
+    restart: unless-stopped
+    mem_limit: 512m
     depends_on:
       postgres:
         condition: service_healthy
+volumes:
+  dados:

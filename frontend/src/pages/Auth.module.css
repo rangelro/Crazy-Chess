@@ -44,7 +44,37 @@
   text-align: center;
 }
 
-.switch a {
+.google {
+  display: grid;
+  gap: 0.9rem;
+  color: var(--game-muted);
+  text-align: center;
+  color-scheme: light; /* sem isto o iframe do Google ganha um fundo branco no tema escuro */
+}
+
+.google > span {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 0.85rem;
+}
+
+.google > span::before,
+.google > span::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--game-line);
+}
+
+.google > div {
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+}
+
+.switch a,
+.switch button {
   color: var(--game-brass);
   font-weight: 700;
   text-decoration: underline;

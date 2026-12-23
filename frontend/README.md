@@ -43,17 +43,14 @@ src/
 ## Componentes Disponíveis
 
 - **Button**: Botão com múltiplas variantes e tamanhos
-- **Card**: Container de conteúdo com header, body e footer
 - **Input**: Campo de entrada com label e mensagem de erro
 - **Modal**: Dialog reutilizável
 - **LequeDeCartas**: As três cartas especiais, usadas na home e no login
-- **Toast**: Notificação temporária
 
 ## Páginas
 
 - **Home** (`/`): Criar sala, entrar por código e lista de salas abertas
 - **Game** (`/game`): Tela principal de jogo
-- **Reconnect** (`/reconnect`): Tela de reconexão automática
 
 ## Serviços
 

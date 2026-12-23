@@ -7,7 +7,7 @@ export interface Casa { linha: number; coluna: number; }
 export type Tabuleiro = (Peca | null)[][];
 export interface Carta { id: CartaId; nome: string; descricao: string; }
 export type CartaId = 'marcha_lateral' | 'salto_cavaleiro' | 'reviver_aliado';
-export interface Jogador { token: string; baralho: CartaId[]; mao: Carta[]; cemiterio: Peca[]; cartaUsadaNesteTurno: boolean; conectado: boolean; }
+export interface Jogador { dono?: string; mao: Carta[]; cemiterio: Peca[]; cartaUsadaNesteTurno: boolean; conectado: boolean; }
 export interface DireitosRoque { curto: boolean; longo: boolean; }
 export type EstadoPartida = 'em_andamento' | 'xeque' | 'xeque_mate' | 'afogamento' | 'empate_repeticao' | 'empate_50_lances' | 'empate_75_lances' | 'empate_material_insuficiente';
 export interface ResultadoPartida { estado: EstadoPartida; vencedor: Cor | null; }

@@ -594,3 +594,9 @@
     transition: none;
   }
 }
+
+.linkButton {
+  color: var(--game-brass);
+  font-weight: 700;
+  text-decoration: underline;
+}
