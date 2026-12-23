@@ -1,32 +1,17 @@
+// A sessão guarda de quem é a partida, para outra conta no mesmo navegador não herdar o lugar.
 export const storageService = {
-  // Sessão
-  salvarSessao: (codigoSala, papel, tokenJogador) => {
-    localStorage.setItem(
-      'sessao',
-      JSON.stringify({ codigoSala, papel, tokenJogador })
-    );
+  salvarSessao: (codigoSala, papel, tokenJogador, email) => {
+    localStorage.setItem('sessao', JSON.stringify({ codigoSala, papel, tokenJogador, email }));
   },
 
-  carregarSessao: () => {
-    const sessao = localStorage.getItem('sessao');
-    return sessao ? JSON.parse(sessao) : null;
+  carregarSessao: (email) => {
+    try {
+      const sessao = JSON.parse(localStorage.getItem('sessao'));
+      return sessao?.codigoSala && sessao.email === email ? sessao : null;
+    } catch {
+      return null;
+    }
   },
 
-  limparSessao: () => {
-    localStorage.removeItem('sessao');
-  },
-
-  // Estado do jogo
-  salvarEstadoPartida: (estado) => {
-    localStorage.setItem('estadoPartida', JSON.stringify(estado));
-  },
-
-  carregarEstadoPartida: () => {
-    const estado = localStorage.getItem('estadoPartida');
-    return estado ? JSON.parse(estado) : null;
-  },
-
-  limparEstadoPartida: () => {
-    localStorage.removeItem('estadoPartida');
-  },
+  limparSessao: () => localStorage.removeItem('sessao'),
 };

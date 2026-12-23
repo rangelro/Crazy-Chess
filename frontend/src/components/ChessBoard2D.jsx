@@ -24,7 +24,7 @@ export default function ChessBoard2D({ tabuleiro, jogadorCor, casaSelecionada, m
         className={`${styles.square} ${(linha + coluna) % 2 === 0 ? styles.light : styles.dark} ${selecionada ? styles.selected : ''} ${destino ? styles.destination : ''}`}
         onClick={() => onSquareClick(linha, coluna)}
         disabled={disabled}
-        aria-label={`Casa ${files[coluna]}${8 - linha}`}
+        aria-label={`Casa ${files[coluna]}${8 - linha}${peca ? `, ${peca.tipo === 'peao' ? 'peão' : peca.tipo} ${peca.cor}` : ''}${destino ? ', destino possível' : ''}`}
       >
         {colIndex === 0 && <span className={styles.rank}>{8 - linha}</span>}
         {rowIndex === 7 && <span className={styles.file}>{files[coluna]}</span>}

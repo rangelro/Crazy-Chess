@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KNIGHT_DETAILS } from '../game3d/cavalo';
 import { squareToPosition } from '../game3d/coordinates';
 import { BISHOP_SLIT, PIECE_BODY } from '../game3d/formas';
@@ -153,7 +153,7 @@ function Powers({ peca, reducedMotion }) {
   );
 }
 
-function Piece({ peca, capturada }) {
+function Piece({ peca, capturada, onClick }) {
   const ref = useRef();
   const [x, , z] = squareToPosition(peca.linha, peca.coluna);
   const [initial] = useState([x, SQUARE_TOP, z]); // só a posição de entrada; depois quem move é o useFrame
@@ -197,7 +197,7 @@ function Piece({ peca, capturada }) {
   });
 
   return (
-    <group ref={ref} position={initial}>
+    <group ref={ref} position={initial} onClick={onClick}>
       <group rotation={[0, dark ? Math.PI : 0, 0]} scale={.8}>
         <PieceShape tipo={peca.tipo} color={color} dark={dark} />
       </group>
@@ -288,15 +288,50 @@ function Scene({ tabuleiro, jogadorCor, casaSelecionada, movimentosPermitidos, o
           />
         )))}
         {[...pecas, ...capturadas].map((peca, index) => (
-          <Piece key={peca.id} peca={peca} capturada={index >= pecas.length} />
+          <Piece
+            key={peca.id}
+            peca={peca}
+            capturada={index >= pecas.length}
+            // sem isto, clicar no alto de uma peça escolhe a casa de trás
+            onClick={index >= pecas.length ? undefined : (event) => {
+              event.stopPropagation();
+              if (!disabled) onSquareClick(peca.linha, peca.coluna);
+            }}
+          />
         ))}
       </group>
     </>
   );
 }
 
+// O construtor existe mesmo quando a placa ou o navegador bloqueiam o WebGL; só criar um contexto confirma.
+function temWebGL() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+class Protecao extends Component {
+  state = { falhou: false };
+
+  static getDerivedStateFromError() { return { falhou: true }; }
+
+  componentDidCatch(erro) {
+    console.error('Tabuleiro 3D indisponível:', erro);
+    this.props.onFalha();
+  }
+
+  render() { return this.state.falhou ? null : this.props.children; }
+}
+
 export default function ChessBoard3D(props) {
-  const [unavailable, setUnavailable] = useState(() => typeof window === 'undefined' || !window.WebGLRenderingContext);
+  const [unavailable, setUnavailable] = useState(() => !temWebGL());
+  const [versao, setVersao] = useState(0); // recria a cena se a placa perder e devolver o contexto
+  const falhar = useCallback(() => setUnavailable(true), []);
 
   useEffect(() => {
     if (unavailable) props.onFallback?.();
@@ -306,12 +341,14 @@ export default function ChessBoard3D(props) {
 
   return (
     <div className={styles.scene} aria-label="Tabuleiro de xadrez 3D">
+      <Protecao onFalha={falhar}>
       <Canvas
+        key={versao}
         shadows="percentage"
         dpr={PIXEL_RATIO}
         frameloop="demand"
         camera={{ fov: CAMERA_FOV, near: .1, far: 60 }}
-        onError={() => setUnavailable(true)}
+        onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextrestored', () => setVersao((v) => v + 1))}
       >
         <Reflections />
         {/* luz principal, lateral, para as sombras darem volume */}
@@ -333,6 +370,7 @@ export default function ChessBoard3D(props) {
         <Camera />
         <Scene {...props} />
       </Canvas>
+      </Protecao>
     </div>
   );
 }

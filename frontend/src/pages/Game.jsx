@@ -1,5 +1,5 @@
 import styles from './Game.module.css';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
@@ -8,19 +8,27 @@ import ChessBoard2D from '../components/ChessBoard2D';
 import ChessBoard3D from '../components/ChessBoard3D';
 import { socketService } from '../services/socket';
 import { storageService } from '../services/storage';
+import { useAuth } from '../auth/AuthContext';
 
 function keyCasa(casa) {
   return `${casa.linha}-${casa.coluna}`;
 }
 
+const EMPATES = {
+  afogamento: 'afogamento',
+  empate_repeticao: 'repetição de posições',
+  empate_50_lances: '50 lances sem captura',
+  empate_75_lances: '75 lances sem captura',
+  empate_material_insuficiente: 'falta de peças para dar mate',
+};
+
 export default function Game() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { user } = useAuth();
   const [sala, setSala] = useState(null);
   const [jogadorCor, setJogadorCor] = useState(null);
-  const [oponente, setOponente] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [showReviveModal, setShowReviveModal] = useState(false);
+  const [oponente, setOponente] = useState(false);
+  const [conexao, setConexao] = useState('desconectado');
   const [opcoesRevive, setOpcoesRevive] = useState([]);
   const [casaSelecionada, setCasaSelecionada] = useState(null);
   const [movimentosPermitidos, setMovimentosPermitidos] = useState([]);
@@ -32,66 +40,67 @@ export default function Game() {
   const [promocaoPendente, setPromocaoPendente] = useState(null);
 
   useEffect(() => {
-    // Pegar dados da sessão ou da navegação
-    const sessao = storageService.carregarSessao();
-    const state = location.state;
-    const codigoSala = state?.codigoSala || sessao?.codigoSala;
-    const papel = state?.papel || sessao?.papel;
-    const tokenJogador = state?.tokenJogador || sessao?.tokenJogador;
-
-    if (!codigoSala || !papel || !tokenJogador) {
-      navigate('/');
-      return;
+    const sessao = storageService.carregarSessao(user.email);
+    if (!sessao) {
+      navigate('/', { replace: true });
+      return undefined;
     }
 
-    setJogadorCor(papel);
+    const { codigoSala, tokenJogador } = sessao;
+    setJogadorCor(sessao.papel);
+    let posicao = null;
 
     const unsubscribe = socketService.onMessage((message) => {
       if (message.action === 'ESTADO_ATUALIZADO') {
-        setSala(message.estado);
+        const { estado } = message;
+        if (estado.codigoSala !== codigoSala) return;
+        setSala(estado);
+        setOponente(estado.jogadores[sessao.papel === 'branco' ? 'preto' : 'branco'].conectado);
+        // Entrada e saída do oponente também geram estado: só um lance ou uma carta desfaz a seleção.
+        const novaPosicao = JSON.stringify([estado.tabuleiro, estado.turno, estado.maoAtual.length, estado.resultado]);
+        if (novaPosicao === posicao) return;
+        posicao = novaPosicao;
         setErroJogo('');
         setCasaSelecionada(null);
         setMovimentosPermitidos([]);
         setReviveDestinoPendente(null);
         setCartaSelecionada(null);
-        const players = message.estado?.jogadores;
-        const ladoOponente = papel === 'branco' ? 'preto' : 'branco';
-        setOponente(players?.[ladoOponente]?.conectado ? ladoOponente : null);
+        setPromocaoPendente(null);
       } else if (message.action === 'MOVIMENTOS_PERMITIDOS') {
-        setOpcoesRevive(message.opcoesReviviveis || []); // a janela só abre depois de escolhida a casa de destino
+        setOpcoesRevive(message.opcoesReviviveis || []);
       } else if (message.action === 'ERRO_CARTA') {
         setErroJogo(message.mensagem);
+      } else if (message.action === 'ERRO_SALA') {
+        storageService.limparSessao();
+        navigate('/', { replace: true, state: { aviso: `Não deu para voltar à sala ${codigoSala}: ${message.mensagem}` } });
       } else if (message.action === 'PROMOCAO_PENDENTE') {
         setPromocaoPendente({ origem: message.origem, destino: message.destino, opcoes: message.opcoes || [] });
       }
     });
 
-    // O estado enviado ao criar/entrar chega antes desta tela montar; reentrar com o token faz o servidor reenviá-lo.
-    let ativo = true;
-    socketService.connect().then(() => {
-      if (!ativo) return;
-      socketService.send('ENTRAR_SALA', { codigoSala, tokenJogador });
-      setLoading(false);
-    }).catch(() => {
-      if (!ativo) return;
-      setErroJogo('Não foi possível conectar ao servidor.');
-      setLoading(false);
+    // Vale para a abertura da tela e para cada reconexão: reentrar faz o servidor reenviar o estado.
+    const pararStatus = socketService.onStatus((status) => {
+      setConexao(status);
+      if (status === 'conectado') socketService.send('ENTRAR_SALA', { codigoSala, tokenJogador });
     });
+    socketService.connect().catch(() => {});
 
     return () => {
-      ativo = false;
       unsubscribe();
+      pararStatus();
     };
   }, []);
 
   const handleSairSala = () => {
     storageService.limparSessao();
-    storageService.limparEstadoPartida();
     socketService.send('SAIR_SALA');
     navigate('/');
   };
 
   const partidaEncerrada = sala?.resultado?.estado && !['em_andamento', 'xeque'].includes(sala.resultado.estado);
+  const desfecho = !partidaEncerrada ? null
+    : sala.resultado.vencedor ? (sala.resultado.vencedor === jogadorCor ? 'Você venceu!' : 'Você perdeu') : 'Empate';
+  const motivoFim = !partidaEncerrada ? '' : sala.resultado.vencedor ? 'Xeque-mate' : `Por ${EMPATES[sala.resultado.estado] ?? 'acordo'}`;
   const ehMeuTurno = sala?.turno === jogadorCor && !partidaEncerrada;
   const minhaMao = sala?.maoAtual || [];
 
@@ -169,8 +178,12 @@ export default function Game() {
         return;
       }
 
-      setReviveDestinoPendente(destino);
-      setShowReviveModal(true);
+      setReviveDestinoPendente({ origem: casaSelecionada, destino });
+      return;
+    }
+
+    if (cartaSelecionada) {
+      setErroJogo(`Toque em "Aplicar na peça" para usar ${cartaSelecionada.nome}, ou desmarque a carta para mover sem ela.`);
       return;
     }
 
@@ -228,7 +241,7 @@ export default function Game() {
 
   const renderizarTabuleiro = () => {
     if (!sala?.tabuleiro) {
-      return <div className={styles.placeholder}>Aguardando estado da partida...</div>;
+      return <div className={styles.placeholder}>{conexao === 'conectado' ? 'Abrindo a partida...' : 'Conectando ao servidor...'}</div>;
     }
 
     const boardProps = {
@@ -237,7 +250,7 @@ export default function Game() {
       casaSelecionada,
       movimentosPermitidos,
       onSquareClick: handleClickCasa,
-      disabled: solicitandoMovimentos || partidaEncerrada,
+      disabled: solicitandoMovimentos || partidaEncerrada || conexao !== 'conectado',
     };
 
     return threeUnavailable
@@ -245,21 +258,13 @@ export default function Game() {
       : <ChessBoard3D {...boardProps} onFallback={() => setThreeUnavailable(true)} />;
   };
 
-  if (loading) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.loading}>Carregando partida...</div>
-      </div>
-    );
-  }
-
   return (
     <div className={styles.container}>
       <div className={styles.gameContainer}>
         <div className={styles.header}>
           <div className={styles.identity}>
             <span className={styles.eyebrow}>Crazy Chess</span>
-            <strong>{partidaEncerrada ? 'Partida encerrada' : ehMeuTurno ? 'Sua vez de jogar' : 'Aguardando jogada'}</strong>
+            <strong>{desfecho ?? (ehMeuTurno ? 'Sua vez de jogar' : 'Aguardando jogada')}</strong>
           </div>
           <div className={styles.playerInfo}>
             <span className={styles.playerBadge}>
@@ -268,7 +273,7 @@ export default function Game() {
             </span>
             <span className={`${styles.connectionBadge} ${oponente ? styles.connected : ''}`}>
               <i />
-              {oponente ? `Oponente ${oponente}` : 'Aguardando oponente'}
+              {oponente ? 'Oponente conectado' : 'Aguardando oponente'}
             </span>
           </div>
           <button type="button" className={styles.exitButton} onClick={handleSairSala}>
@@ -289,8 +294,15 @@ export default function Game() {
             <dl className={styles.matchDetails}>
               <div><dt>Sala</dt><dd>{sala.codigoSala}</dd></div>
               <div><dt>Turno</dt><dd>{sala.turno}</dd></div>
-              <div><dt>Estado</dt><dd className={ehMeuTurno ? styles.yourTurn : ''}>{partidaEncerrada ? sala.resultado.estado.replaceAll('_', ' ') : sala.reiEmXeque ? 'Xeque' : ehMeuTurno ? 'Sua vez' : 'Oponente'}</dd></div>
+              <div><dt>Estado</dt><dd className={ehMeuTurno ? styles.yourTurn : ''}>{partidaEncerrada ? motivoFim : sala.reiEmXeque ? 'Xeque' : ehMeuTurno ? 'Sua vez' : 'Oponente'}</dd></div>
             </dl>
+          )}
+          {conexao === 'desconectado' && <p className={styles.errorMessage} role="status">Sem conexão. Tentando voltar à partida...</p>}
+          {conexao === 'substituido' && (
+            <p className={styles.errorMessage} role="status">
+              Esta partida foi aberta em outra aba ou aparelho.{' '}
+              <button type="button" className={styles.linkButton} onClick={() => socketService.connect().catch(() => {})}>Jogar aqui</button>
+            </p>
           )}
           {erroJogo && <p className={styles.errorMessage} role="alert">{erroJogo}</p>}
         </aside>
@@ -339,10 +351,10 @@ export default function Game() {
         </aside>
 
         <Modal
-          isOpen={showReviveModal}
+          isOpen={Boolean(reviveDestinoPendente)}
           title="Qual peça volta ao jogo?"
           size="md"
-          onClose={() => setShowReviveModal(false)}
+          onClose={() => setReviveDestinoPendente(null)}
         >
           <div className={styles.reviveOptions}>
             {opcoesRevive.length === 0 ? (
@@ -358,11 +370,9 @@ export default function Game() {
                     onClick={() => {
                       socketService.send('USAR_CARTA', {
                         cartaId: 'reviver_aliado',
-                        origem: casaSelecionada,
-                        destino: reviveDestinoPendente,
+                        ...reviveDestinoPendente,
                         indiceRevivido: opcao.indice,
                       });
-                      setShowReviveModal(false);
                       setReviveDestinoPendente(null);
                       setCartaSelecionada(null);
                     }}
@@ -375,7 +385,7 @@ export default function Game() {
           </div>
         </Modal>
 
-        <Modal isOpen={Boolean(promocaoPendente)} title="Promover peão" onClose={() => {}}>
+        <Modal isOpen={Boolean(promocaoPendente)} title="Promover peão" onClose={() => setPromocaoPendente(null)}>
           <div className={styles.optionsList}>
             {(promocaoPendente?.opcoes || []).map((tipo) => (
               <Button key={tipo} variant="primary" fullWidth onClick={() => confirmarPromocao(tipo)}>
