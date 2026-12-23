@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
+import IlustracaoCarta, { CARTAS } from '../components/IlustracaoCarta';
 import ChessBoard2D from '../components/ChessBoard2D';
 import ChessBoard3D from '../components/ChessBoard3D';
 import { socketService } from '../services/socket';
@@ -311,8 +312,11 @@ export default function Game() {
                     onClick={() => toggleCarta(carta, indice)}
                     aria-pressed={ativa}
                   >
-                    <strong>{carta.nome}</strong>
-                    <span>{carta.descricao}</span>
+                    <IlustracaoCarta id={carta.id} className={styles.handArt} />
+                    <span className={styles.handText}>
+                      <strong>{carta.nome}</strong>
+                      <span>{CARTAS[carta.id]?.texto ?? carta.descricao}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -321,7 +325,7 @@ export default function Game() {
 
           {cartaSelecionada && (
             <div className={styles.cardActions}>
-              <p><strong>{cartaSelecionada.nome}</strong> selecionada</p>
+              <p><strong>{cartaSelecionada.nome}:</strong> {cartaSelecionada.descricao}</p>
               {cartaSelecionada.id !== 'reviver_aliado' && (
                 <Button className={styles.applyButton} variant="success" size="sm" onClick={usarCartaSelecionada}>
                   Aplicar na peça

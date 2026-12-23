@@ -37,15 +37,7 @@
 
 .simbolo {
   flex: 1;
-  display: grid;
-  place-items: center;
-  border-radius: 0.45rem;
-  color: #dfcfaf;
-  /* as mesmas casas do tabuleiro */
-  background: repeating-conic-gradient(#5b4030 0 25%, #49342a 0 50%) 0 0 / 50% 50%;
   font-size: calc(var(--largura) * 0.46);
-  line-height: 1;
-  text-shadow: 0 0.2rem 0.5rem rgba(0, 0, 0, 0.5);
 }
 
 .carta strong {
