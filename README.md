@@ -7,7 +7,7 @@ Jogo de xadrez multiplayer em tempo real com cartas especiais. O frontend React 
 - Partidas em tempo real via WebSocket.
 - Autenticação por JWT: cadastro, login, sessão renovável e logout.
 - Persistência de salas no Postgres.
-- Cartas especiais: Marcha Lateral, Salto do Cavalo e Reviver Aliado.
+- Cartas especiais: cada jogador começa com uma Marcha Lateral, um Salto do Cavalo e um Reviver Aliado, sem reposição.
 - Healthcheck HTTP em `GET /health`.
 - Frontend responsivo em React, Vite e CSS Modules.
 
@@ -19,7 +19,7 @@ backend/src/
   config/          # Leitura de PORT, DATABASE_URL e CORS_ORIGIN
   modules/
     game/          # Regras puras do tabuleiro e movimentos
-    cards/         # Baralho, mão e efeitos das cartas
+    cards/         # Mão inicial e efeitos das cartas
     rooms/         # Casos de uso e autorização das salas
     realtime/      # Adaptador do protocolo WebSocket
     persistence/   # Repositório Postgres, schema e migration
