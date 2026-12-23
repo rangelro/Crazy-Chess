@@ -43,41 +43,43 @@ export default function Game() {
       return;
     }
 
-    let unsubscribe = null;
+    setJogadorCor(papel);
 
-    socketService.connect().then(() => {
-      if (!state?.codigoSala) {
-        socketService.send('ENTRAR_SALA', { codigoSala, tokenJogador });
-      }
-
-      setJogadorCor(papel);
-      setLoading(false);
-
-      unsubscribe = socketService.onMessage((message) => {
-        if (message.action === 'ESTADO_ATUALIZADO') {
-          setSala(message.estado);
-          setCasaSelecionada(null);
-          setMovimentosPermitidos([]);
-          setReviveDestinoPendente(null);
-          const players = message.estado?.jogadores;
-          const meuLado = papel;
-          const ladoOponente = meuLado === 'branco' ? 'preto' : 'branco';
-          setOponente(players?.[ladoOponente]?.conectado ? ladoOponente : null);
-        } else if (message.action === 'MOVIMENTOS_PERMITIDOS') {
-          setOpcoesRevive(message.opcoesReviviveis || []);
-          if ((message.opcoesReviviveis || []).length > 0) {
-            setShowReviveModal(true);
-          }
-        } else if (message.action === 'PROMOCAO_PENDENTE') {
-          setPromocaoPendente({ origem: message.origem, destino: message.destino, opcoes: message.opcoes || [] });
+    const unsubscribe = socketService.onMessage((message) => {
+      if (message.action === 'ESTADO_ATUALIZADO') {
+        setSala(message.estado);
+        setCasaSelecionada(null);
+        setMovimentosPermitidos([]);
+        setReviveDestinoPendente(null);
+        setCartaSelecionada(null);
+        const players = message.estado?.jogadores;
+        const ladoOponente = papel === 'branco' ? 'preto' : 'branco';
+        setOponente(players?.[ladoOponente]?.conectado ? ladoOponente : null);
+      } else if (message.action === 'MOVIMENTOS_PERMITIDOS') {
+        setOpcoesRevive(message.opcoesReviviveis || []);
+        if ((message.opcoesReviviveis || []).length > 0) {
+          setShowReviveModal(true);
         }
-      });
+      } else if (message.action === 'PROMOCAO_PENDENTE') {
+        setPromocaoPendente({ origem: message.origem, destino: message.destino, opcoes: message.opcoes || [] });
+      }
+    });
+
+    // O estado enviado ao criar/entrar chega antes desta tela montar; reentrar com o token faz o servidor reenviá-lo.
+    let ativo = true;
+    socketService.connect().then(() => {
+      if (!ativo) return;
+      socketService.send('ENTRAR_SALA', { codigoSala, tokenJogador });
+      setLoading(false);
+    }).catch(() => {
+      if (!ativo) return;
+      setErroJogo('Não foi possível conectar ao servidor.');
+      setLoading(false);
     });
 
     return () => {
-      if (unsubscribe) {
-        unsubscribe();
-      }
+      ativo = false;
+      unsubscribe();
     };
   }, []);
 
@@ -142,8 +144,8 @@ export default function Game() {
     setErroJogo('');
   };
 
-  const toggleCarta = async (carta) => {
-    const proximaCarta = cartaSelecionada?.id === carta.id ? null : carta;
+  const toggleCarta = async (carta, indice) => {
+    const proximaCarta = cartaSelecionada?.indice === indice ? null : { ...carta, indice };
     setCartaSelecionada(proximaCarta);
     setErroJogo('');
 
@@ -298,15 +300,15 @@ export default function Game() {
             <p className={styles.emptyHand}>Sem cartas disponíveis.</p>
           ) : (
             <div className={styles.handGrid}>
-              {minhaMao.map((carta) => {
-                const ativa = cartaSelecionada?.id === carta.id;
+              {minhaMao.map((carta, indice) => {
+                const ativa = cartaSelecionada?.indice === indice;
 
                 return (
                   <button
-                    key={`${carta.id}-${carta.nome}`}
+                    key={indice}
                     type="button"
                     className={`${styles.handCard} ${ativa ? styles.handCardActive : ''}`}
-                    onClick={() => toggleCarta(carta)}
+                    onClick={() => toggleCarta(carta, indice)}
                     aria-pressed={ativa}
                   >
                     <strong>{carta.nome}</strong>

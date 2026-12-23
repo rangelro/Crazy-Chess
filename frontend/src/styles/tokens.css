@@ -1,4 +1,18 @@
 :root {
+  /* Tema */
+  --game-bg: #080b0f;
+  --game-surface: rgba(17, 22, 28, 0.66);
+  --game-surface-strong: rgba(20, 26, 33, 0.86);
+  --game-line: rgba(222, 208, 181, 0.14);
+  --game-text: #e8e1d4;
+  --game-muted: #9b9a94;
+  --game-brass: #c9a86a;
+  --game-danger: #e5a59d;
+  --game-backdrop:
+    radial-gradient(ellipse at 50% 42%, rgba(59, 76, 67, 0.18) 0%, rgba(8, 11, 15, 0) 54%),
+    var(--game-bg);
+  --font-family-display: Georgia, "Times New Roman", serif;
+
   /* Colors */
   --color-primary: #1a472a;
   --color-primary-light: #2d5f3f;
@@ -37,7 +51,7 @@
   --spacing-3xl: 4rem;
   
   /* Typography */
-  --font-family-base: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --font-family-base: 'Avenir Next', 'Segoe UI', sans-serif;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;

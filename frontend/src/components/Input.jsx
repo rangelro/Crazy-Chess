@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import styles from './Input.module.css';
 
 export default function Input({
@@ -15,10 +16,15 @@ export default function Input({
   className = '',
   ...props
 }) {
+  const id = useId();
+
   return (
     <div className={`${styles.container} ${className}`}>
-      {label && <label className={styles.label}>{label}</label>}
+      {label && <label htmlFor={id} className={styles.label}>{label}</label>}
       <input
+        id={id}
+        aria-invalid={error || undefined}
+        aria-describedby={helperText ? `${id}-ajuda` : undefined}
         type={type}
         placeholder={placeholder}
         value={value}
@@ -29,7 +35,7 @@ export default function Input({
         className={`${styles.input} ${styles[size]} ${error ? styles.error : ''}`}
         {...props}
       />
-      {helperText && <span className={`${styles.helper} ${error ? styles.errorText : ''}`}>{helperText}</span>}
+      {helperText && <span id={`${id}-ajuda`} role={error ? 'alert' : undefined} className={`${styles.helper} ${error ? styles.errorText : ''}`}>{helperText}</span>}
     </div>
   );
 }

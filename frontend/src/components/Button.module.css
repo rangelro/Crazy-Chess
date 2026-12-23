@@ -12,9 +12,9 @@
   white-space: nowrap;
 }
 
-.button:focus {
-  outline: 2px solid var(--color-secondary);
-  outline-offset: 2px;
+.button:focus-visible {
+  outline: 2px solid var(--game-brass);
+  outline-offset: 3px;
 }
 
 .button:disabled {
@@ -24,62 +24,33 @@
 
 /* Variants */
 .primary {
-  background-color: var(--color-primary);
-  color: var(--color-white);
+  background-color: var(--game-brass);
+  color: #17120a;
 }
 
 .primary:hover:not(:disabled) {
-  background-color: var(--color-primary-light);
-  box-shadow: var(--shadow-md);
+  background-color: #dabb80;
 }
 
-.primary:active:not(:disabled) {
-  background-color: var(--color-primary-dark);
-}
-
-.secondary {
-  background-color: var(--color-secondary);
-  color: var(--color-black);
-}
-
-.secondary:hover:not(:disabled) {
-  background-color: var(--color-secondary-light);
-  box-shadow: var(--shadow-md);
-}
-
-.secondary:active:not(:disabled) {
-  background-color: var(--color-secondary-dark);
-}
-
+.secondary,
 .outline {
-  background-color: transparent;
-  border: 2px solid var(--color-primary);
-  color: var(--color-primary);
+  background-color: rgba(201, 168, 106, 0.08);
+  border: 1px solid rgba(201, 168, 106, 0.45);
+  color: #e3d4b6;
 }
 
+.secondary:hover:not(:disabled),
 .outline:hover:not(:disabled) {
-  background-color: var(--color-primary);
-  color: var(--color-white);
-}
-
-.danger {
-  background-color: var(--color-error);
-  color: var(--color-white);
-}
-
-.danger:hover:not(:disabled) {
-  background-color: #dc2626;
-  box-shadow: var(--shadow-md);
+  background-color: rgba(201, 168, 106, 0.16);
 }
 
 .success {
-  background-color: var(--color-success);
-  color: var(--color-white);
+  background-color: #6fa783;
+  color: #0b130e;
 }
 
 .success:hover:not(:disabled) {
-  background-color: #059669;
-  box-shadow: var(--shadow-md);
+  background-color: #82b995;
 }
 
 /* Sizes */
@@ -99,7 +70,7 @@
 }
 
 .lg {
-  padding: var(--spacing-lg) var(--spacing-xl);
+  padding: var(--spacing-md) var(--spacing-xl);
   font-size: var(--font-size-lg);
 }
 

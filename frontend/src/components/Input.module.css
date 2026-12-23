@@ -8,41 +8,40 @@
 .label {
   font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-sm);
-  color: var(--color-gray-700);
+  color: var(--game-text);
 }
 
 .input {
   padding: var(--spacing-md);
-  border: 2px solid var(--color-gray-300);
+  border: 1px solid rgba(222, 208, 181, 0.3);
   border-radius: var(--border-radius-md);
   font-size: var(--font-size-md);
   transition: all var(--transition-base);
-  background-color: var(--color-white);
-  color: var(--color-gray-900);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--game-text);
 }
 
 .input:hover:not(:disabled) {
-  border-color: var(--color-gray-400);
+  border-color: rgba(222, 208, 181, 0.5);
 }
 
 .input:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(26, 71, 42, 0.1);
+  border-color: var(--game-brass);
+  box-shadow: 0 0 0 3px rgba(201, 168, 106, 0.22);
 }
 
 .input:disabled {
-  background-color: var(--color-gray-100);
-  color: var(--color-gray-500);
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .input.error {
-  border-color: var(--color-error);
+  border-color: var(--game-danger);
 }
 
 .input.error:focus {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+  box-shadow: 0 0 0 3px rgba(229, 165, 157, 0.2);
 }
 
 .sm {
@@ -57,9 +56,9 @@
 
 .helper {
   font-size: var(--font-size-sm);
-  color: var(--color-gray-600);
+  color: var(--game-muted);
 }
 
 .errorText {
-  color: var(--color-error);
+  color: var(--game-danger);
 }

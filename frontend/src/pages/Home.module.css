@@ -1,94 +1,178 @@
-.container {
-  width: 100%;
-  min-height: 100vh;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+.page {
+  min-height: 100dvh;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--spacing-lg);
+  flex-direction: column;
+  padding: clamp(0.9rem, 2vw, 1.5rem) clamp(1rem, 4vw, 3rem);
+  background: var(--game-backdrop);
 }
 
-.content {
-  width: 100%;
-  max-width: 600px;
+.header,
+.user {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
 .header {
-  text-align: center;
-  color: var(--color-white);
-  margin-bottom: var(--spacing-3xl);
+  justify-content: space-between;
 }
 
-.header h1 {
-  font-size: var(--font-size-3xl);
-  font-weight: var(--font-weight-bold);
-  margin-bottom: var(--spacing-md);
+.brand {
+  color: var(--game-brass);
+  font-family: var(--font-family-display);
+  font-size: 1.25rem;
+  white-space: nowrap;
 }
 
-.header p {
-  font-size: var(--font-size-lg);
-  opacity: 0.9;
+.user {
+  min-width: 0;
 }
 
-.card {
-  margin-bottom: var(--spacing-2xl);
+.userName {
+  overflow: hidden;
+  color: #c8c5bd;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.section {
+.logout {
+  padding: 0.48rem 0.95rem;
+  border: 1px solid var(--game-line);
+  border-radius: 999px;
+  color: #c8c5bd;
+  font-size: 0.82rem;
+}
+
+.logout:hover {
+  border-color: rgba(222, 208, 181, 0.4);
+  color: var(--game-text);
+}
+
+.logout:focus-visible {
+  outline: 2px solid var(--game-brass);
+  outline-offset: 3px;
+}
+
+.main {
+  width: 100%;
+  max-width: 70rem;
+  margin: auto;
+  padding: clamp(1.5rem, 4vh, 3rem) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+  grid-template-areas:
+    "play cards"
+    "rooms rooms";
+  align-items: center;
+  gap: clamp(1.5rem, 4vh, 3rem) clamp(2rem, 5vw, 5rem);
+}
+
+.play {
+  grid-area: play;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-md);
+  gap: 1.1rem;
 }
 
-.section h2 {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-gray-900);
+.play h1 {
+  font-family: var(--font-family-display);
+  font-size: clamp(2.1rem, 4vw, 3.1rem);
+  font-weight: 500;
+  line-height: 1.1;
+  text-wrap: balance;
 }
 
-.divider {
-  height: 1px;
-  background-color: var(--color-gray-300);
-  margin: var(--spacing-xl) 0;
+.lede {
+  margin-bottom: 0.6rem;
+  color: #b3b0a8;
+  font-size: 1.05rem;
 }
 
-.info {
-  background-color: rgba(255, 255, 255, 0.1);
-  border-radius: var(--border-radius-lg);
-  padding: var(--spacing-lg);
-  color: var(--color-white);
+.join {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
 }
 
-.info h3 {
-  font-size: var(--font-size-lg);
-  margin-bottom: var(--spacing-md);
-  font-weight: var(--font-weight-semibold);
+.join input {
+  width: 100%;
+  text-transform: uppercase;
 }
 
-.info ul {
+.join input::placeholder {
+  color: var(--game-muted);
+  text-transform: none;
+}
+
+.error {
+  color: var(--game-danger);
+  font-size: 0.9rem;
+}
+
+.cards {
+  grid-area: cards;
+}
+
+.rooms {
+  grid-area: rooms;
+}
+
+.rooms h2 {
+  margin-bottom: 0.75rem;
+  font-family: var(--font-family-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.roomList {
+  max-height: 14rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.6rem;
+  overflow-y: auto;
   list-style: none;
+  scrollbar-color: rgba(201, 168, 106, 0.35) transparent;
+  scrollbar-width: thin;
+}
+
+.room {
+  min-height: 4.1rem;
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--game-line);
+  border-radius: 0.65rem;
+  background: var(--game-surface);
 }
 
-.info li {
-  font-size: var(--font-size-md);
-  line-height: var(--line-height-normal);
+.roomInfo {
+  min-width: 0;
+  display: grid;
 }
 
-.info li::before {
-  content: '→ ';
-  margin-right: var(--spacing-sm);
-  opacity: 0.7;
+.roomInfo strong {
+  overflow: hidden;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  text-overflow: ellipsis;
 }
 
-@media (max-width: 768px) {
-  .header h1 {
-    font-size: var(--font-size-2xl);
+.roomInfo span,
+.empty {
+  color: var(--game-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 860px) {
+  .main {
+    max-width: 32rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "play" "rooms" "cards";
   }
 
-  .container {
-    padding: var(--spacing-md);
+  .roomList {
+    max-height: none;
   }
 }

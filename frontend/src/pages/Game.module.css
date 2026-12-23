@@ -1,21 +1,11 @@
 .container {
-  --game-bg: #080b0f;
-  --game-surface: rgba(17, 22, 28, 0.66);
-  --game-surface-strong: rgba(20, 26, 33, 0.86);
-  --game-line: rgba(222, 208, 181, 0.14);
-  --game-text: #e8e1d4;
-  --game-muted: #9b9a94;
-  --game-brass: #c9a86a;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
   color: var(--game-text);
-  background:
-    radial-gradient(ellipse at 50% 42%, rgba(59, 76, 67, 0.18) 0%, rgba(8, 11, 15, 0) 54%),
-    var(--game-bg);
+  background: var(--game-backdrop);
   padding: clamp(0.65rem, 1.35vw, 1.25rem);
-  font-family: "Avenir Next", "Segoe UI", sans-serif;
 }
 
 .gameContainer {

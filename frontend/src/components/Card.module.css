@@ -1,5 +1,6 @@
 .card {
-  background-color: var(--color-white);
+  background: var(--game-surface);
+  border: 1px solid var(--game-line);
   border-radius: var(--border-radius-lg);
   box-shadow: var(--shadow-md);
   overflow: hidden;
@@ -17,10 +18,9 @@
 
 .header {
   padding: var(--spacing-lg);
-  border-bottom: 1px solid var(--color-gray-200);
+  border-bottom: 1px solid var(--game-line);
   font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-lg);
-  background-color: var(--color-gray-50);
 }
 
 .body {
@@ -29,8 +29,7 @@
 
 .footer {
   padding: var(--spacing-lg);
-  border-top: 1px solid var(--color-gray-200);
-  background-color: var(--color-gray-50);
+  border-top: 1px solid var(--game-line);
   display: flex;
   gap: var(--spacing-md);
   align-items: center;

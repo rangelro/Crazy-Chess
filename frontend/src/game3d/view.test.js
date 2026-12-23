@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { getBoardRotation, getPlayerCamera } from './view';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { CAMERA_FOV, getBoardRotation, getPlayerCamera } from './view';
 
 describe('getPlayerCamera', () => {
   it('alinha a câmera ao centro das fileiras, sem ângulo diagonal', () => {
-    const { position, target } = getPlayerCamera();
+    const { position, target } = getPlayerCamera(1.28);
 
-    expect(position).toEqual([0, 7.6, 10.8]);
+    expect(position[0]).toBe(0);
     expect(target).toEqual([0, 0, -0.45]);
+  });
+
+  it.each([0.6, 1.08, 1.28, 2])('mantém os cantos do tabuleiro visíveis na proporção %s', (aspect) => {
+    const { position, target } = getPlayerCamera(aspect);
+    const camera = new PerspectiveCamera(CAMERA_FOV, aspect, 0.1, 60);
+    camera.position.set(...position);
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+
+    [[-4, 0, 4], [4, 0, 4], [-4, 1.2, -4], [4, 1.2, -4]].forEach((corner) => {
+      const { x, y } = new Vector3(...corner).project(camera);
+      expect(Math.abs(x)).toBeLessThan(1);
+      expect(Math.abs(y)).toBeLessThan(1);
+    });
   });
 });
 
