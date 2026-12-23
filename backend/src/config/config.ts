@@ -7,6 +7,7 @@ export interface Config {
   accessTokenTtl: string;
   refreshTokenTtl: string;
   isProduction: boolean;
+  googleClientId?: string;
 }
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.PORT ?? 3000);
@@ -25,5 +26,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     accessTokenTtl: env.JWT_ACCESS_TTL || '15m',
     refreshTokenTtl: env.JWT_REFRESH_TTL || '7d',
     isProduction,
+    googleClientId: env.GOOGLE_CLIENT_ID || undefined,
   };
 }
