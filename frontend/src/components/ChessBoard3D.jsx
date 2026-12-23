@@ -2,13 +2,17 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { KNIGHT_BODY, KNIGHT_DETAILS } from '../game3d/cavalo';
 import { squareToPosition } from '../game3d/coordinates';
+import { createFrameTexture, FRAME_GEOMETRY, FRAME_HEIGHT } from '../game3d/moldura';
 import { RASTRO_VAZIO, rastrearPecas } from '../game3d/pecas';
 import { CAMERA_FOV, getBoardRotation, getPlayerCamera } from '../game3d/view';
 import styles from './ChessBoard3D.module.css';
 
 const SQUARE_TOP = .06;
 const MOVE_SECONDS = .38;
+const FRAME_TOP = .045; // pouco abaixo das casas, que cobrem o miolo da moldura
+const KNIGHT_TURN = Math.PI * .1; // quase de perfil para quem joga, que é como se reconhece um cavalo
 
 const squareKey = (linha, coluna) => `${linha}-${coluna}`;
 const profile = (points) => points.map(([radius, height]) => new THREE.Vector2(radius, height));
@@ -37,19 +41,6 @@ const KNIGHT_BASE_PROFILE = profile([
   [0, 0], [.36, 0], [.44, .06], [.45, .13], [.36, .2], [.29, .25],
   [.24, .39], [0, .43],
 ]);
-
-const KNIGHT_SHAPE = new THREE.Shape();
-KNIGHT_SHAPE.moveTo(-.25, .38);
-KNIGHT_SHAPE.bezierCurveTo(-.2, .53, -.08, .62, -.04, .72);
-KNIGHT_SHAPE.lineTo(-.11, .98);
-KNIGHT_SHAPE.lineTo(.02, .9);
-KNIGHT_SHAPE.lineTo(.13, 1.08);
-KNIGHT_SHAPE.lineTo(.19, .84);
-KNIGHT_SHAPE.bezierCurveTo(.37, .76, .42, .64, .39, .53);
-KNIGHT_SHAPE.lineTo(.28, .47);
-KNIGHT_SHAPE.lineTo(.09, .5);
-KNIGHT_SHAPE.lineTo(-.03, .39);
-KNIGHT_SHAPE.closePath();
 
 function Camera() {
   const camera = useThree((state) => state.camera);
@@ -149,14 +140,14 @@ function Knight({ color, dark }) {
   return (
     <>
       <TurnedBody points={KNIGHT_BASE_PROFILE} color={color} dark={dark} />
-      <mesh position={[0, 0, -.11]} castShadow receiveShadow>
-        <extrudeGeometry args={[KNIGHT_SHAPE, { depth: .22, bevelEnabled: true, bevelSegments: 3, bevelSize: .028, bevelThickness: .028, curveSegments: 16 }]} />
-        <Surface color={color} dark={dark} />
-      </mesh>
-      <mesh position={[.2, .73, -.145]} rotation={[Math.PI / 2, 0, 0]}>
-        <sphereGeometry args={[.027, 12, 8]} />
-        <meshStandardMaterial color={dark ? '#c5a66f' : '#372d21'} roughness={.4} />
-      </mesh>
+      <group rotation={[0, KNIGHT_TURN, 0]} scale={1.12}>
+        <mesh geometry={KNIGHT_BODY} castShadow receiveShadow>
+          <Surface color={color} dark={dark} />
+        </mesh>
+        <mesh geometry={KNIGHT_DETAILS}>
+          <meshStandardMaterial color={dark ? '#c5a66f' : '#372d21'} roughness={.4} />
+        </mesh>
+      </group>
     </>
   );
 }
@@ -279,6 +270,25 @@ function Piece({ peca, capturada }) {
   );
 }
 
+function Frame({ jogadorCor }) {
+  const texture = useMemo(() => createFrameTexture(jogadorCor), [jogadorCor]);
+  useEffect(() => () => texture.dispose(), [texture]);
+
+  return (
+    <mesh geometry={FRAME_GEOMETRY} position={[0, FRAME_TOP - FRAME_HEIGHT / 2, 0]} receiveShadow castShadow>
+      {[0, 1, 2, 3, 4, 5].map((face) => (
+        <meshStandardMaterial
+          key={face}
+          attach={`material-${face}`}
+          color={face === 2 ? '#ffffff' : '#3a281e'}
+          map={face === 2 ? texture : null}
+          roughness={.5}
+        />
+      ))}
+    </mesh>
+  );
+}
+
 function BoardSquare({ linha, coluna, selected, destination, disabled, onSquareClick }) {
   const [x, , z] = squareToPosition(linha, coluna);
   const color = (linha + coluna) % 2 === 0 ? '#c8b28e' : '#5b4030';
@@ -321,15 +331,12 @@ function Scene({ tabuleiro, jogadorCor, casaSelecionada, movimentosPermitidos, o
 
   return (
     <>
-      <mesh position={[0, -.26, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, FRAME_TOP - FRAME_HEIGHT, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[30, 30]} />
         <shadowMaterial opacity={.45} />
       </mesh>
       <group rotation={[0, getBoardRotation(jogadorCor), 0]}>
-        <mesh position={[0, -.12, 0]} receiveShadow castShadow>
-          <boxGeometry args={[8, .24, 8]} />
-          <meshStandardMaterial color="#241b17" roughness={.42} metalness={.08} />
-        </mesh>
+        <Frame jogadorCor={jogadorCor} />
         {Array.from({ length: 8 }, (_, linha) => Array.from({ length: 8 }, (_, coluna) => (
           <BoardSquare
             key={squareKey(linha, coluna)}

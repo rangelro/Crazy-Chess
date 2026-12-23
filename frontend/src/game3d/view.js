@@ -5,7 +5,7 @@ const TILT = Math.atan2(7.6, 11.25);
 const BACK = [0, Math.sin(TILT), Math.cos(TILT)]; // do alvo para a câmera
 const UP = [0, Math.cos(TILT), -Math.sin(TILT)];
 // Extremos que precisam caber na tela: borda da frente e topo das peças do fundo (com folga).
-const LIMITS = [[4.2, -0.3, 4.2], [4.2, 1.3, -4.2]];
+const LIMITS = [[4.6, -0.35, 4.6], [4.6, 1.3, -4.6]];
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
