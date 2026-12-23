@@ -45,6 +45,8 @@ O índice de mutação foi medido antes das correções e dos testes novos, e n�
 
 ## Pendências conhecidas
 
-- As contas ficam só na memória do servidor e somem quando ele reinicia. O lugar na partida é recuperado pelo token salvo no navegador.
-- Não há limite de tentativas de login.
-- `drizzle-orm`, `drizzle-kit` e `c8` têm avisos no `npm audit` que exigem troca de versão com quebra.
+As três pendências desta rodada foram resolvidas depois, junto com a auditoria de segurança:
+
+- As contas e sessões ficam no Postgres e sobrevivem ao reinício. Sem `DATABASE_URL`, continuam só na memória.
+- O login e o cadastro têm limite de tentativas.
+- `drizzle-orm`, `drizzle-kit` e `c8` foram removidos: os dois primeiros não eram usados pelo servidor, e o Node já mede cobertura. O `npm audit` não aponta nada.

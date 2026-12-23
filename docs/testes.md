@@ -53,18 +53,33 @@ Os testes sobem os próprios servidores em portas livres e não usam o banco nem
 | --- | --- |
 | Socket sem login | Não vê, não cria e não entra em salas |
 | Terceiro em sala cheia | Recusado com aviso |
-| Lugar de quem caiu | Reservado; o dono volta pela conta ou pelo token |
+| Lugar de quem caiu | Reservado para a conta |
+| Vaga de quem some antes do primeiro lance | Liberada em 2 minutos |
+| Uma conta entrando em várias salas em espera | Fica só na última |
+| Lance sozinho para manter várias salas | Continua valendo uma sala em espera |
+| Mais de 10 partidas em andamento | Recusado |
+| Logout | Encerra as conexões da sessão, e só dela |
+| Token vencido com a conexão aberta | Conexão encerrada, a menos que se renove |
+| Inundação de mensagens | O cliente é desligado e a sala segue |
 | Sair antes do primeiro lance | Libera o lugar; sala sem ninguém some |
 | Salas abandonadas | Somem em 10 minutos; partidas em andamento, em 24 horas |
 | 21 mensagens malformadas | Servidor segue no ar e a sala não muda |
 | Gravações simultâneas da mesma sala | Termina gravado o estado mais novo |
-| Gravar e carregar no Postgres | Sala recuperada |
+| Gravar e carregar no Postgres | Sala, contas e sessões recuperadas; e-mail continua único |
 
 ### Contas: `auth.test.ts`, `google.test.ts`, `http.integration.test.ts`, `http.robustez.test.ts`
 
 | Caso | Resultado esperado |
 | --- | --- |
-| Cadastro, `/me`, refresh e logout | Funcionam; refresh usado ou revogado dá 401 |
+| Cadastro, `/me`, refresh e logout | Funcionam; refresh revogado dá 401 |
+| Refresh repetido | O anterior vale por 30 segundos; um mais antigo encerra a sessão |
+| Senhas erradas em série, inclusive em paralelo | 429 após 8; outro endereço continua entrando |
+| E-mail desconhecido no login | Mesma resposta e mesmo trabalho de um conhecido |
+| Cadastros em massa | Não atrasam a página; 429 após 30 por hora |
+| Pedido vindo de outro site | 403 |
+| Cabeçalhos de segurança | Presentes; cookie `Secure` em produção |
+| Segredos ausentes, curtos, iguais ou já publicados | O servidor não inicia em produção |
+| Compose e imagem | Banco sem porta aberta; aplicação sem root |
 | Access usado como refresh e o contrário | 401 |
 | Dois cadastros simultâneos do mesmo e-mail | Só um é criado |
 | Corpo vazio, tipos errados, JSON inválido | Erro claro em JSON |
@@ -74,13 +89,15 @@ Os testes sobem os próprios servidores em portas livres e não usam o banco nem
 | Google: conta nova | Criada e com os mesmos JWT |
 | Google: credencial ausente, HS256, de outro app, outro emissor, vencida, sem assinatura válida ou e-mail não verificado | 401 |
 | Google: e-mail que já tem senha | Pede a senha uma vez; depois entra dos dois jeitos |
+| Google: dono do Gmail que não sabe a senha | Fica com a conta; senha e sessões antigas deixam de valer |
+| Google fora do ar | 503, com uma única busca de chaves |
 | Recarregar `/game` ou `/login` em produção | Devolve a página |
 
 ## Frontend (`frontend/src/**/*.test.js`)
 
 | Arquivo | Casos |
 | --- | --- |
-| `services/socket.test.js` | Só conecta após o servidor aceitar o token; reconecta após queda longa; renova token recusado; não disputa com outra aba |
+| `services/socket.test.js` | Só conecta após o servidor aceitar o token; reconecta após queda longa; renova token recusado ou perto de vencer; não disputa com outra aba |
 | `services/auth.test.js` | Token só em memória; refresh simultâneo vira uma requisição |
 | `game3d/pecas.test.js` | Identidade das peças em lance, captura, roque e promoção |
 | `game3d/view.test.js` | Moldura inteira visível em várias proporções de tela |
@@ -90,9 +107,9 @@ Os testes sobem os próprios servidores em portas livres e não usam o banco nem
 
 | Arquivo | Fluxos |
 | --- | --- |
-| `contas.e2e.ts` | Cadastro, recarregar, sair, senha errada, login; conta nova e ligação com Google; outra conta não herda a partida |
+| `contas.e2e.ts` | Cadastro, recarregar, sair, senha errada, login; conta nova, ligação e retomada com Google; outra conta não herda a partida; falha ao sair é avisada |
 | `partida.e2e.ts` | Mate com vencedor e perdedor; roque e promoção com captura; Marcha, Salto e recusas; Reviver com o oponente recarregando |
-| `conexao.e2e.ts` | Recarregar, queda do socket, "Voltar"; terceiro em sala cheia; reinício do servidor; sala inexistente; duas abas |
+| `conexao.e2e.ts` | Recarregar, queda do socket, "Voltar"; terceiro em sala cheia; reinício do servidor sem perder a partida; sair em outra aba; sala inexistente; duas abas |
 | `tabuleiro3d.e2e.ts` | Clique em várias alturas das peças; lance dos dois lados no 3D |
 
 Os três primeiros desligam o WebGL do Chrome, o que também confere a troca automática para o tabuleiro 2D.
